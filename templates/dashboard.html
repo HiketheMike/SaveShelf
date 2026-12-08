@@ -14,65 +14,99 @@ form.inline{display:inline}
 </style>
 {% endblock %}
 {% block content %}
-<div style="margin-bottom:16px">
-  <h2 style="margin:0 0 4px">🏪 {{ store.name }}</h2>
-  <p class="muted" style="margin:0">{{ store.address }}{% if store.phone %} · ☎ {{ store.phone }}{% endif %}</p>
+<div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:14px">
+    {% if has_image %}
+      <img src="{{ url_for('store_image', store_id=store.id) }}" alt="{{ store.name }}" style="width:64px;height:64px;border-radius:14px;object-fit:cover;border:1px solid var(--bd)">
+    {% endif %}
+    <div>
+      <h2 style="margin:0 0 4px">{% if not has_image %}🏪 {% endif %}{{ store.name }}</h2>
+      <p class="muted" style="margin:0">{{ store.address }}{% if store.phone %} · ☎ {{ store.phone }}{% endif %}</p>
+    </div>
+  </div>
+  {% if not is_demo %}
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <form method="post" action="{{ url_for('store_update_image') }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" style="width:auto;padding:6px 10px;font-size:.85rem" required>
+      <button class="btn sec sm">📷 {{ 'Update photo' if lang == 'en' else 'Cập nhật ảnh' }}</button>
+    </form>
+    {% if has_image %}
+    <form method="post" action="{{ url_for('store_update_image') }}">
+      <input type="hidden" name="action" value="remove">
+      <button class="btn warn sm">{{ 'Remove photo' if lang == 'en' else 'Gỡ ảnh' }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 <div class="grid">
   <div class="card">
-    <h3 style="margin-top:0">✨ Đăng sản phẩm cận date</h3>
+    <h3 style="margin-top:0">✨ {{ 'Post a Near-Expiry Deal' if lang == 'en' else 'Đăng sản phẩm cận date' }}</h3>
     <form method="post">
-      <label for="name">Tên sản phẩm</label>
-      <input id="name" name="name" placeholder="Ví dụ: Bánh mì bơ tỏi" required>
-      <label for="category">Nhóm hàng</label>
-      <select id="category" name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+      <label for="name">{{ 'Product Name' if lang == 'en' else 'Tên sản phẩm' }}</label>
+      <input id="name" name="name" placeholder="{{ 'e.g. Garlic Butter Bread' if lang == 'en' else 'Ví dụ: Bánh mì bơ tỏi' }}" required>
+      <label for="category">{{ 'Category' if lang == 'en' else 'Nhóm hàng' }}</label>
+      <select id="category" name="category">{% for c in categories %}<option value="{{ c }}">{{ cat_labels[c] }}</option>{% endfor %}</select>
       <div class="row2">
-        <div><label for="original_price">Giá gốc (₫)</label><input id="original_price" name="original_price" type="number" min="1000" step="500" required></div>
-        <div><label for="quantity">Số lượng</label><input id="quantity" name="quantity" type="number" min="1" required></div>
+        <div><label for="original_price">{{ 'Original Price (₫)' if lang == 'en' else 'Giá gốc (₫)' }}</label><input id="original_price" name="original_price" type="number" min="1000" step="500" required></div>
+        <div><label for="quantity">{{ 'Quantity' if lang == 'en' else 'Số lượng' }}</label><input id="quantity" name="quantity" type="number" min="1" required></div>
       </div>
-      <label for="expiry_date">Hạn sử dụng (tối đa {{ max_days }} ngày tới)</label>
+      <label for="expiry_date">{{ ('Expiry Date (up to ' ~ max_days ~ ' days ahead)') if lang == 'en' else ('Hạn sử dụng (tối đa ' ~ max_days ~ ' ngày tới)') }}</label>
       <input id="expiry_date" name="expiry_date" type="date" min="{{ today }}" max="{{ max_date }}" required>
-      <label for="discount_percent">Giảm giá (%) <span class="muted" id="hint"></span></label>
-      <input id="discount_percent" name="discount_percent" type="number" min="{{ min_discount }}" max="90" placeholder="Để trống để dùng mức gợi ý">
+      <label for="discount_percent">{{ 'Discount (%)' if lang == 'en' else 'Giảm giá (%)' }} <span class="muted" id="hint"></span></label>
+      <input id="discount_percent" name="discount_percent" type="number" min="{{ min_discount }}" max="90" placeholder="{{ 'Leave blank for suggested rate' if lang == 'en' else 'Để trống để dùng mức gợi ý' }}">
       <p class="muted" id="preview"></p>
-      <button class="btn" style="width:100%">🌿 Đăng &amp; thông báo người mua</button>
+      <button class="btn" style="width:100%">🌿 {{ 'Publish & Notify Shoppers' if lang == 'en' else 'Đăng & thông báo người mua' }}</button>
     </form>
   </div>
 
   <div class="stack">
     <div class="card scroll">
-      <h3 style="margin-top:0">📦 Sản phẩm đang đăng ({{ items|length }})</h3>
+      <h3 style="margin-top:0">📦 {{ 'Listed Products' if lang == 'en' else 'Sản phẩm đang đăng' }} ({{ items|length }})</h3>
       {% if items %}
       <table>
-        <tr><th>Sản phẩm</th><th>Giá bán</th><th>HSD</th><th>SL</th><th></th></tr>
+        <tr>
+          <th>{{ 'Product' if lang == 'en' else 'Sản phẩm' }}</th>
+          <th>{{ 'Price' if lang == 'en' else 'Giá bán' }}</th>
+          <th>{{ 'Expiry' if lang == 'en' else 'HSD' }}</th>
+          <th>{{ 'Qty' if lang == 'en' else 'SL' }}</th>
+          <th></th>
+        </tr>
         {% for i in items %}
         <tr>
-          <td><b>{{ i.name }}</b><br><span class="muted">{{ i.category }}</span></td>
+          <td><b>{{ i.name }}</b><br><span class="muted">{{ i.category_label }}</span></td>
           <td><b>{{ i.sale_price|vnd }}</b> <span class="badge off">-{{ i.discount_percent }}%</span><br><s class="muted">{{ i.original_price|vnd }}</s></td>
           <td>{{ i.expiry_date|ngay }}<br>
-            {% if i.days_left < 0 %}<span class="badge urgent">Đã hết hạn</span>
+            {% if i.days_left < 0 %}<span class="badge urgent">{{ 'Expired' if lang == 'en' else 'Đã hết hạn' }}</span>
             {% elif i.days_left <= 1 %}<span class="badge urgent">{{ i.days_label }}</span>
             {% else %}<span class="badge ok">{{ i.days_label }}</span>{% endif %}</td>
-          <td>{% if i.quantity == 0 %}<span class="muted">Hết</span>{% else %}{{ i.quantity }}{% endif %}</td>
+          <td>{% if i.quantity == 0 %}<span class="muted">{{ 'Out' if lang == 'en' else 'Hết' }}</span>{% else %}{{ i.quantity }}{% endif %}</td>
           <td style="white-space:nowrap">
             {% if i.quantity > 0 %}
             <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}">
-              <input type="hidden" name="action" value="soldout"><button class="btn sec sm">Hết hàng</button></form>
+              <input type="hidden" name="action" value="soldout"><button class="btn sec sm">{{ 'Sold out' if lang == 'en' else 'Hết hàng' }}</button></form>
             {% endif %}
-            <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}" onsubmit="return confirm('Xóa sản phẩm này?')">
-              <input type="hidden" name="action" value="delete"><button class="btn warn sm">Xóa</button></form>
+            <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}" onsubmit="return confirm({{ ('Delete this product?' if lang == 'en' else 'Xóa sản phẩm này?')|tojson }})">
+              <input type="hidden" name="action" value="delete"><button class="btn warn sm">{{ 'Delete' if lang == 'en' else 'Xóa' }}</button></form>
           </td>
         </tr>
         {% endfor %}
       </table>
-      {% else %}<p class="muted">Chưa có sản phẩm nào. Hãy đăng món đầu tiên!</p>{% endif %}
+      {% else %}<p class="muted">{{ 'No products yet. Post your first deal!' if lang == 'en' else 'Chưa có sản phẩm nào. Hãy đăng món đầu tiên!' }}</p>{% endif %}
     </div>
 
     <div class="card scroll">
-      <h3 style="margin-top:0">🛍️ Đơn khách đã đặt giữ ({{ reservations|length }})</h3>
+      <h3 style="margin-top:0">🛍️ {{ 'Customer Reservations' if lang == 'en' else 'Đơn khách đã đặt giữ' }} ({{ reservations|length }})</h3>
       {% if reservations %}
       <table>
-        <tr><th>Mã đơn</th><th>Sản phẩm</th><th>Khách hàng</th><th>Tổng thu</th><th>Trạng thái</th><th></th></tr>
+        <tr>
+          <th>{{ 'Code' if lang == 'en' else 'Mã đơn' }}</th>
+          <th>{{ 'Item' if lang == 'en' else 'Sản phẩm' }}</th>
+          <th>{{ 'Customer' if lang == 'en' else 'Khách hàng' }}</th>
+          <th>{{ 'Total' if lang == 'en' else 'Tổng thu' }}</th>
+          <th>{{ 'Status' if lang == 'en' else 'Trạng thái' }}</th>
+          <th></th>
+        </tr>
         {% for r in reservations %}
         <tr>
           <td><b style="color:var(--o)">{{ r.code }}</b></td>
@@ -84,28 +118,29 @@ form.inline{display:inline}
           </td>
           <td><b>{{ r.total_price|vnd }}</b></td>
           <td>
-            {% if r.status == 'reserved' %}<span class="badge ok">Đang giữ</span>
-            {% elif r.status == 'completed' %}<span class="badge cat">Đã giao</span>
-            {% else %}<span class="badge urgent">Đã hủy</span>{% endif %}
+            {% if r.status == 'reserved' %}<span class="badge ok">{{ 'Reserved' if lang == 'en' else 'Đang giữ' }}</span>
+            {% elif r.status == 'completed' %}<span class="badge cat">{{ 'Picked up' if lang == 'en' else 'Đã giao' }}</span>
+            {% else %}<span class="badge urgent">{{ 'Cancelled' if lang == 'en' else 'Đã hủy' }}</span>{% endif %}
           </td>
           <td style="white-space:nowrap">
             {% if r.status == 'reserved' %}
             <form class="inline" method="post" action="{{ url_for('reservation_update', res_id=r.id) }}">
-              <input type="hidden" name="action" value="complete"><button class="btn sm">Đã giao</button></form>
-            <form class="inline" method="post" action="{{ url_for('reservation_update', res_id=r.id) }}" onsubmit="return confirm('Hủy đơn này và hoàn lại số lượng lên kệ?')">
-              <input type="hidden" name="action" value="cancel"><button class="btn warn sm">Hủy</button></form>
+              <input type="hidden" name="action" value="complete"><button class="btn sm">{{ 'Picked up' if lang == 'en' else 'Đã giao' }}</button></form>
+            <form class="inline" method="post" action="{{ url_for('reservation_update', res_id=r.id) }}" onsubmit="return confirm({{ ('Cancel this reservation and return stock to shelf?' if lang == 'en' else 'Hủy đơn này và hoàn lại số lượng lên kệ?')|tojson }})">
+              <input type="hidden" name="action" value="cancel"><button class="btn warn sm">{{ 'Cancel' if lang == 'en' else 'Hủy' }}</button></form>
             {% endif %}
           </td>
         </tr>
         {% endfor %}
       </table>
-      {% else %}<p class="muted">Chưa có đơn đặt giữ nào. Khi người mua đặt giữ món, đơn sẽ xuất hiện ngay tại đây!</p>{% endif %}
+      {% else %}<p class="muted">{{ 'No reservations yet. When shoppers reserve an item, orders will appear here.' if lang == 'en' else 'Chưa có đơn đặt giữ nào. Khi người mua đặt giữ món, đơn sẽ xuất hiện ngay tại đây!' }}</p>{% endif %}
     </div>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
+const LANG = {{ lang|tojson }};
 const $ = id => document.getElementById(id);
 const sug = d => d <= 0 ? 60 : d == 1 ? 50 : d <= 3 ? 30 : 20;
 function update(){
@@ -113,9 +148,14 @@ function update(){
   if (!exp) { $("hint").textContent = ""; $("preview").textContent = ""; return; }
   const left = Math.round((new Date(exp + "T00:00:00") - new Date(new Date().toDateString())) / 864e5);
   const s = sug(left);
-  $("hint").textContent = `(gợi ý ${s}%)`;
+  $("hint").textContent = LANG === "en" ? `(suggested ${s}%)` : `(gợi ý ${s}%)`;
   const pct = +$("discount_percent").value || s;
-  if (price > 0) $("preview").textContent = "Giá bán dự kiến: " + (Math.floor(price * (100 - pct) / 100 / 100) * 100).toLocaleString("vi-VN") + "₫ (giảm " + pct + "%)";
+  if (price > 0) {
+    const val = (Math.floor(price * (100 - pct) / 100 / 100) * 100).toLocaleString("vi-VN") + "₫";
+    $("preview").textContent = LANG === "en"
+      ? `Estimated sale price: ${val} (${pct}% off)`
+      : `Giá bán dự kiến: ${val} (giảm ${pct}%)`;
+  }
 }
 ["expiry_date","original_price","discount_percent"].forEach(id => $(id).addEventListener("input", update));
 </script>

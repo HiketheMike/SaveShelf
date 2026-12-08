@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}SaveShelf – Săn thực phẩm cận date giá hời{% endblock %}</title>
+<title>{% block title %}{% if lang == 'en' %}SaveShelf – Fresh Near-Expiry Deals Near You{% else %}SaveShelf – Săn thực phẩm cận date giá hời{% endif %}{% endblock %}</title>
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,6 +68,24 @@ nav a, nav .nav-btn{
 nav a:hover, nav .nav-btn:hover{background:var(--g2);color:var(--g)}
 nav .nav-btn.accent{background:var(--o2);color:#b84f08;font-weight:600}
 nav .nav-btn.accent:hover{background:#ffe5cf}
+.lang-switch{
+  display:inline-flex;
+  align-items:center;
+  background:#f1f5f2;
+  border:1px solid var(--bd);
+  border-radius:99px;
+  padding:3px;
+  gap:2px;
+}
+.lang-switch a{
+  padding:4px 10px;
+  font-size:.82rem;
+  font-weight:700;
+  border-radius:99px;
+  color:var(--mut);
+}
+.lang-switch a:hover{background:#e4eee6;color:var(--ink)}
+.lang-switch a.active{background:var(--g);color:#fff}
 .pill-count{
   background:var(--o);
   color:#fff;
@@ -180,14 +198,18 @@ input:focus,select:focus,textarea:focus{
     <img src="{{ url_for('static', filename='logo.png') }}" alt="SaveShelf" class="logo-img">
   </a>
   <nav>
-    <a href="{{ url_for('index') }}">🍃 Tìm ưu đãi</a>
+    <a href="{{ url_for('index') }}">🍃 {{ 'Find Deals' if lang == 'en' else 'Tìm ưu đãi' }}</a>
     {% block nav_extra %}{% endblock %}
     {% if session.store_id %}
-      <a href="{{ url_for('dashboard') }}">🏪 Cửa hàng của tôi</a>
-      <a href="{{ url_for('store_logout') }}">Đăng xuất</a>
+      <a href="{{ url_for('dashboard') }}">🏪 {{ 'My Store' if lang == 'en' else 'Cửa hàng của tôi' }}</a>
+      <a href="{{ url_for('store_logout') }}">{{ 'Log Out' if lang == 'en' else 'Đăng xuất' }}</a>
     {% else %}
-      <a href="{{ url_for('store_login') }}">🏪 Dành cho cửa hàng</a>
+      <a href="{{ url_for('store_login') }}">🏪 {{ 'For Stores' if lang == 'en' else 'Dành cho cửa hàng' }}</a>
     {% endif %}
+    <div class="lang-switch" role="group" aria-label="{{ 'Language' if lang == 'en' else 'Ngôn ngữ' }}">
+      <a href="{{ url_for('set_lang', lang='vi') }}" class="{{ 'active' if lang == 'vi' else '' }}" title="Tiếng Việt">VI</a>
+      <a href="{{ url_for('set_lang', lang='en') }}" class="{{ 'active' if lang == 'en' else '' }}" title="English">EN</a>
+    </div>
   </nav>
 </div></header>
 <main>
@@ -198,8 +220,13 @@ input:focus,select:focus,textarea:focus{
 </main>
 <footer class="site-footer">
   <div class="bar footer-inner">
-    <span>🌱 <b>SaveShelf</b> – Cùng cửa hàng địa phương giảm lãng phí thực phẩm mỗi ngày</span>
-    <span class="muted">Tiết kiệm hơn · Xanh hơn · Thân thiện hơn</span>
+    {% if lang == 'en' %}
+      <span>🌱 <b>SaveShelf</b> – Partnering with local stores to cut food waste every day</span>
+      <span class="muted">Save More · Greener Planet · Friendlier Community</span>
+    {% else %}
+      <span>🌱 <b>SaveShelf</b> – Cùng cửa hàng địa phương giảm lãng phí thực phẩm mỗi ngày</span>
+      <span class="muted">Tiết kiệm hơn · Xanh hơn · Thân thiện hơn</span>
+    {% endif %}
   </div>
 </footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

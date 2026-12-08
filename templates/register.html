@@ -1,32 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Đăng ký cửa hàng – SaveShelf{% endblock %}
+{% block title %}{{ 'Register Store – SaveShelf' if lang == 'en' else 'Đăng ký cửa hàng – SaveShelf' }}{% endblock %}
+{% block head %}
+<style>
+.photo-box{
+  border:1.5px dashed var(--bd);
+  border-radius:14px;
+  padding:14px;
+  background:var(--bg);
+  display:flex;
+  align-items:center;
+  gap:14px;
+  flex-wrap:wrap;
+}
+.photo-preview{
+  width:72px;
+  height:72px;
+  border-radius:12px;
+  object-fit:cover;
+  border:1px solid var(--bd);
+  display:none;
+}
+</style>
+{% endblock %}
 {% block content %}
 <div class="card" style="max-width:660px;margin:20px auto;padding:24px">
-  <h2 style="margin:0 0 4px">🌿 Đăng ký cửa hàng cùng SaveShelf</h2>
-  <p class="muted" style="margin:0 0 14px">Chỉ mất 1 phút để bắt đầu chia sẻ các món ngon cận date và giảm thất thoát hàng hóa.</p>
-  <form method="post">
-    <label for="name">Tên cửa hàng</label>
-    <input id="name" name="name" placeholder="Ví dụ: Tiệm Bánh Hoa Sữa" required>
+  <h2 style="margin:0 0 4px">🌿 {{ 'Join SaveShelf as a Store Partner' if lang == 'en' else 'Đăng ký cửa hàng cùng SaveShelf' }}</h2>
+  <p class="muted" style="margin:0 0 14px">{{ 'Takes just 1 minute to start sharing near-expiry deals and reducing inventory waste.' if lang == 'en' else 'Chỉ mất 1 phút để bắt đầu chia sẻ các món ngon cận date và giảm thất thoát hàng hóa.' }}</p>
+  <form method="post" enctype="multipart/form-data">
+    <label for="name">{{ 'Store Name' if lang == 'en' else 'Tên cửa hàng' }}</label>
+    <input id="name" name="name" placeholder="{{ 'e.g. Hoa Sua Bakery' if lang == 'en' else 'Ví dụ: Tiệm Bánh Hoa Sữa' }}" required>
     <label for="email">Email</label>
-    <input id="email" name="email" type="email" placeholder="cuahang@example.com" required>
-    <label for="password">Mật khẩu (tối thiểu 6 ký tự)</label>
-    <input id="password" name="password" type="password" minlength="6" placeholder="Tạo mật khẩu an toàn" required>
-    <label for="address">Địa chỉ</label>
-    <input id="address" name="address" placeholder="Số nhà, đường, quận/huyện" required>
-    <label for="phone">Số điện thoại liên hệ</label>
+    <input id="email" name="email" type="email" placeholder="store@example.com" required>
+    <label for="password">{{ 'Password (at least 6 characters)' if lang == 'en' else 'Mật khẩu (tối thiểu 6 ký tự)' }}</label>
+    <input id="password" name="password" type="password" minlength="6" placeholder="{{ 'Create a secure password' if lang == 'en' else 'Tạo mật khẩu an toàn' }}" required>
+    <label for="address">{{ 'Address' if lang == 'en' else 'Địa chỉ' }}</label>
+    <input id="address" name="address" placeholder="{{ 'Street, ward, district/city' if lang == 'en' else 'Số nhà, đường, quận/huyện' }}" required>
+    <label for="phone">{{ 'Phone Number' if lang == 'en' else 'Số điện thoại liên hệ' }}</label>
     <input id="phone" name="phone" inputmode="tel" placeholder="090xxxxxxx">
-    <label>Vị trí cửa hàng (bấm lên bản đồ để đặt ghim)</label>
+
+    <label for="image">📷 {{ 'Store Picture (optional)' if lang == 'en' else 'Ảnh cửa hàng (tùy chọn)' }}</label>
+    <div class="photo-box">
+      <img id="img-preview" class="photo-preview" alt="Preview">
+      <div style="flex:1;min-width:200px">
+        <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="padding:7px">
+        <div class="muted" style="font-size:.82rem;margin-top:4px">{{ 'Show shoppers your storefront or logo (JPG, PNG, WEBP · max 3 MB).' if lang == 'en' else 'Hiển thị ảnh mặt tiền hoặc logo cửa hàng cho người mua (JPG, PNG, WEBP · tối đa 3 MB).' }}</div>
+      </div>
+      <button type="button" class="btn warn sm" id="btn-clear-img" style="display:none">{{ 'Remove' if lang == 'en' else 'Xóa ảnh' }}</button>
+    </div>
+
+    <label>{{ 'Store Location (click on the map to drop a pin)' if lang == 'en' else 'Vị trí cửa hàng (bấm lên bản đồ để đặt ghim)' }}</label>
     <div id="map" style="height:280px;border-radius:14px;border:1px solid var(--bd)"></div>
     <input type="hidden" name="lat" id="lat"><input type="hidden" name="lng" id="lng">
-    <p><button type="button" class="btn sec sm" id="btn-here">📍 Dùng vị trí hiện tại</button></p>
-    <p><button class="btn" style="width:100%">Tạo tài khoản cửa hàng</button></p>
+    <p><button type="button" class="btn sec sm" id="btn-here">📍 {{ 'Use current location' if lang == 'en' else 'Dùng vị trí hiện tại' }}</button></p>
+    <p><button class="btn" style="width:100%">{{ 'Create Store Account' if lang == 'en' else 'Tạo tài khoản cửa hàng' }}</button></p>
   </form>
-  <p class="muted" style="text-align:center;margin-bottom:0">Đã có tài khoản? <a href="{{ url_for('store_login') }}">Đăng nhập tại đây</a></p>
+  <p class="muted" style="text-align:center;margin-bottom:0">
+    {{ 'Already have an account?' if lang == 'en' else 'Đã có tài khoản?' }}
+    <a href="{{ url_for('store_login') }}">{{ 'Sign in here' if lang == 'en' else 'Đăng nhập tại đây' }}</a>
+  </p>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
-const map = L.map("map").setView([10.7769, 106.7009], 14);
+const LANG = {{ lang|tojson }};
+const map = L.map("map").setView([10.94, 106.66], 11);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(map);
 let pin = null;
 function setPin(lat, lng){
@@ -36,6 +73,23 @@ function setPin(lat, lng){
 map.on("click", e => setPin(e.latlng.lat, e.latlng.lng));
 document.getElementById("btn-here").onclick = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(
   p => { setPin(p.coords.latitude, p.coords.longitude); map.setView([p.coords.latitude, p.coords.longitude], 16); },
-  () => alert("Không lấy được vị trí. Hãy bấm lên bản đồ."));
+  () => alert(LANG === "en" ? "Could not get your location. Please click on the map." : "Không lấy được vị trí. Hãy bấm lên bản đồ."));
+
+const imgInput = document.getElementById("image");
+const imgPrev = document.getElementById("img-preview");
+const clearBtn = document.getElementById("btn-clear-img");
+imgInput.onchange = () => {
+  const file = imgInput.files && imgInput.files[0];
+  if (!file){ imgPrev.style.display = "none"; clearBtn.style.display = "none"; return; }
+  imgPrev.src = URL.createObjectURL(file);
+  imgPrev.style.display = "block";
+  clearBtn.style.display = "inline-flex";
+};
+clearBtn.onclick = () => {
+  imgInput.value = "";
+  imgPrev.src = "";
+  imgPrev.style.display = "none";
+  clearBtn.style.display = "none";
+};
 </script>
 {% endblock %}

@@ -1,22 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Đăng nhập cửa hàng – SaveShelf{% endblock %}
+{% block title %}{{ 'Store Sign In – SaveShelf' if lang == 'en' else 'Đăng nhập cửa hàng – SaveShelf' }}{% endblock %}
 {% block content %}
 <div class="card" style="max-width:440px;margin:28px auto;padding:24px">
   <div style="text-align:center;margin-bottom:14px">
     <img src="{{ url_for('static', filename='logo.png') }}" alt="SaveShelf" style="height:56px;width:auto;margin-bottom:6px">
-    <h2 style="margin:4px 0 6px">Chào mừng đối tác trở lại 👋</h2>
-    <p class="muted" style="margin:0">Đăng sản phẩm cận date để kết nối nhanh với người mua quanh khu vực của bạn.</p>
+    <h2 style="margin:4px 0 6px">{{ 'Welcome back, partner 👋' if lang == 'en' else 'Chào mừng đối tác trở lại 👋' }}</h2>
+    <p class="muted" style="margin:0">{{ 'List near-expiry items and connect quickly with nearby shoppers.' if lang == 'en' else 'Đăng sản phẩm cận date để kết nối nhanh với người mua quanh khu vực của bạn.' }}</p>
   </div>
   <form method="post">
-    <label for="email">Email cửa hàng</label>
-    <input id="email" name="email" type="email" placeholder="vd: cuahang@example.com" required>
-    <label for="password">Mật khẩu</label>
-    <input id="password" name="password" type="password" placeholder="Nhập mật khẩu" required>
-    <p style="margin-top:18px"><button class="btn" style="width:100%">Đăng nhập ngay</button></p>
+    <label for="email">{{ 'Store Email' if lang == 'en' else 'Email cửa hàng' }}</label>
+    <input id="email" name="email" type="email" placeholder="{{ 'e.g. store@example.com' if lang == 'en' else 'vd: cuahang@example.com' }}" required>
+    <label for="password">{{ 'Password' if lang == 'en' else 'Mật khẩu' }}</label>
+    <input id="password" name="password" type="password" placeholder="{{ 'Enter password' if lang == 'en' else 'Nhập mật khẩu' }}" required>
+    <p style="margin-top:18px"><button class="btn" style="width:100%">{{ 'Sign In' if lang == 'en' else 'Đăng nhập ngay' }}</button></p>
   </form>
-  <p class="muted" style="text-align:center">Chưa có tài khoản? <a href="{{ url_for('store_register') }}"><b>Đăng ký cửa hàng miễn phí</b></a></p>
+  <p class="muted" style="text-align:center">
+    {{ 'New to SaveShelf?' if lang == 'en' else 'Chưa có tài khoản?' }}
+    <a href="{{ url_for('store_register') }}"><b>{{ 'Register your store for free' if lang == 'en' else 'Đăng ký cửa hàng miễn phí' }}</b></a>
+  </p>
   <div style="background:var(--g2);border-radius:12px;padding:10px 14px;font-size:.86rem;color:var(--g);margin-top:12px">
-    💡 <b>Dùng thử nhanh:</b> <code>hoasua@demo.vn</code> / <code>123456</code>
+    💡 <b>{{ 'Quick demo:' if lang == 'en' else 'Dùng thử nhanh:' }}</b> <code>hoasua@demo.vn</code> / <code>123456</code>
   </div>
 </div>
 {% endblock %}

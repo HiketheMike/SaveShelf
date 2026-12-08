@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block nav_extra %}
-<button type="button" class="nav-btn accent" id="btn-my-res">🛍️ Đơn đã giữ <span class="pill-count" id="my-res-count">0</span></button>
+<button type="button" class="nav-btn accent" id="btn-my-res">🛍️ {{ 'My Reservations' if lang == 'en' else 'Đơn đã giữ' }} <span class="pill-count" id="my-res-count">0</span></button>
 {% endblock %}
 {% block head %}
 <style>
@@ -27,8 +27,6 @@
 .hero p{margin:0 0 16px;opacity:.95;max-width:680px}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .hero .btn{background:#fff;color:var(--g)}
-.hero .btn.ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.32)}
-.hero .btn.ghost:hover{background:rgba(255,255,255,.26);filter:none}
 
 .notif{
   display:flex;
@@ -97,6 +95,23 @@
   justify-content:center;
   font-size:1.45rem;
   flex-shrink:0;
+}
+.deal-store-img{
+  width:56px;
+  height:56px;
+  border-radius:14px;
+  object-fit:cover;
+  border:1px solid var(--bd);
+  flex-shrink:0;
+}
+.popup-store-img{
+  width:100%;
+  max-width:220px;
+  height:92px;
+  object-fit:cover;
+  border-radius:10px;
+  margin-bottom:6px;
+  display:block;
 }
 .deal h3{margin:0 0 3px;font-size:1.04rem;line-height:1.3}
 .deal-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
@@ -239,38 +254,53 @@
 
 {% block content %}
 <section class="hero">
-  <h1>Chào bạn! Săn món ngon cận date giá hời ngay gần bạn 🌱</h1>
-  <p>Các cửa hàng quanh đây đang giảm giá sâu những thực phẩm sắp hết hạn. Bấm vào món bạn thích để <b>đặt giữ</b> trước khi hết nhé!</p>
-  <div class="hero-actions">
-    <button class="btn" id="btn-locate">📍 Dùng vị trí của tôi</button>
-    <button class="btn ghost" id="btn-demo-loc">🏙️ Xem thử quanh Quận 1</button>
-  </div>
+  {% if lang == 'en' %}
+    <h1>Hello! Grab fresh near-expiry deals right around you 🌱</h1>
+    <p>Nearby stores are discounting quality food approaching its expiry date. Click any deal to <b>reserve</b> it before it sells out!</p>
+    <div class="hero-actions">
+      <button class="btn" id="btn-locate">📍 Use my location</button>
+    </div>
+  {% else %}
+    <h1>Chào bạn! Săn món ngon cận date giá hời ngay gần bạn 🌱</h1>
+    <p>Các cửa hàng quanh đây đang giảm giá sâu những thực phẩm sắp hết hạn. Bấm vào món bạn thích để <b>đặt giữ</b> trước khi hết nhé!</p>
+    <div class="hero-actions">
+      <button class="btn" id="btn-locate">📍 Dùng vị trí của tôi</button>
+    </div>
+  {% endif %}
 </section>
 
 <div class="notif card">
-  <button class="btn sec" id="btn-notify">🔔 Bật thông báo ưu đãi gần tôi</button>
-  <span class="muted" id="notify-state">Nhận thông báo ngay khi có món cận date mới trong bán kính bạn chọn.</span>
+  <button class="btn sec" id="btn-notify">🔔 {{ 'Turn on nearby deal alerts' if lang == 'en' else 'Bật thông báo ưu đãi gần tôi' }}</button>
+  <span class="muted" id="notify-state">{{ 'Get instant alerts when new near-expiry deals appear within your chosen radius.' if lang == 'en' else 'Nhận thông báo ngay khi có món cận date mới trong bán kính bạn chọn.' }}</span>
 </div>
 
 <div class="cat-pills" id="cat-pills">
-  <button type="button" class="cat-pill active" data-cat="">🍽️ Tất cả</button>
+  <button type="button" class="cat-pill active" data-cat="">🍽️ {{ 'All' if lang == 'en' else 'Tất cả' }}</button>
   {% for c in categories %}
-  <button type="button" class="cat-pill" data-cat="{{ c }}">{{ c }}</button>
+  <button type="button" class="cat-pill" data-cat="{{ c }}" data-label="{{ cat_labels[c] }}">{{ cat_labels[c] }}</button>
   {% endfor %}
 </div>
 
 <div class="filters">
-  <div><label for="radius">Bán kính tìm kiếm</label>
+  <div><label for="radius">{{ 'Search Radius' if lang == 'en' else 'Bán kính tìm kiếm' }}</label>
     <select id="radius"><option value="1">1 km</option><option value="2">2 km</option><option value="3" selected>3 km</option><option value="5">5 km</option><option value="10">10 km</option></select></div>
-  <div><label for="days">Hạn sử dụng còn</label>
-    <select id="days"><option value="1">≤ 1 ngày</option><option value="3">≤ 3 ngày</option><option value="{{ max_days }}" selected>≤ {{ max_days }} ngày</option></select></div>
-  <div><label for="category">Nhóm hàng</label>
-    <select id="category"><option value="">Tất cả</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></div>
-  <div><label for="sort">Sắp xếp theo</label>
-    <select id="sort"><option value="distance">Gần nhất</option><option value="discount">Giảm nhiều nhất</option><option value="expiry">Sắp hết hạn nhất</option></select></div>
+  <div><label for="days">{{ 'Expires Within' if lang == 'en' else 'Hạn sử dụng còn' }}</label>
+    <select id="days">
+      <option value="1">{{ '≤ 1 day' if lang == 'en' else '≤ 1 ngày' }}</option>
+      <option value="3">{{ '≤ 3 days' if lang == 'en' else '≤ 3 ngày' }}</option>
+      <option value="{{ max_days }}" selected>{{ ('≤ ' ~ max_days ~ ' days') if lang == 'en' else ('≤ ' ~ max_days ~ ' ngày') }}</option>
+    </select></div>
+  <div><label for="category">{{ 'Category' if lang == 'en' else 'Nhóm hàng' }}</label>
+    <select id="category"><option value="">{{ 'All' if lang == 'en' else 'Tất cả' }}</option>{% for c in categories %}<option value="{{ c }}">{{ cat_labels[c] }}</option>{% endfor %}</select></div>
+  <div><label for="sort">{{ 'Sort By' if lang == 'en' else 'Sắp xếp theo' }}</label>
+    <select id="sort">
+      <option value="distance">{{ 'Nearest' if lang == 'en' else 'Gần nhất' }}</option>
+      <option value="discount">{{ 'Biggest discount' if lang == 'en' else 'Giảm nhiều nhất' }}</option>
+      <option value="expiry">{{ 'Expiring soonest' if lang == 'en' else 'Sắp hết hạn nhất' }}</option>
+    </select></div>
 </div>
 
-<div id="status" class="muted">Cho phép truy cập vị trí để xem ưu đãi gần bạn, hoặc bấm trực tiếp vào bản đồ để chọn vị trí.</div>
+<div id="status" class="muted">{{ 'Allow location access to view deals near you, or click directly on the map to pick a spot.' if lang == 'en' else 'Cho phép truy cập vị trí để xem ưu đãi gần bạn, hoặc bấm trực tiếp vào bản đồ để chọn vị trí.' }}</div>
 
 <div class="layout">
   <div class="deals" id="deals"></div>
@@ -281,7 +311,7 @@
 <!-- Deal Detail & Reserve Modal -->
 <div class="modal-backdrop" id="deal-modal" role="dialog" aria-modal="true" aria-labelledby="dm-title">
   <div class="modal">
-    <button type="button" class="modal-close" id="dm-close" aria-label="Đóng">×</button>
+    <button type="button" class="modal-close" id="dm-close" aria-label="{{ 'Close' if lang == 'en' else 'Đóng' }}">×</button>
     <div id="dm-form-view">
       <div style="display:flex;gap:12px;align-items:center;padding-right:34px">
         <div class="deal-ico" id="dm-ico">🥗</div>
@@ -291,19 +321,22 @@
         </div>
       </div>
 
-      <div class="info-box">
-        <div style="font-weight:700" id="dm-store"></div>
-        <div class="muted" id="dm-addr"></div>
-        <div class="deal-meta" id="dm-badges" style="margin-top:8px"></div>
+      <div class="info-box" style="display:flex;gap:12px;align-items:center">
+        <img id="dm-store-img" alt="" style="width:54px;height:54px;border-radius:12px;object-fit:cover;border:1px solid var(--bd);display:none;flex-shrink:0">
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700" id="dm-store"></div>
+          <div class="muted" id="dm-addr"></div>
+          <div class="deal-meta" id="dm-badges" style="margin-top:8px"></div>
+        </div>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0">
         <div>
-          <div class="muted" style="font-size:.82rem">Giá ưu đãi mỗi phần</div>
+          <div class="muted" style="font-size:.82rem">{{ 'Deal price per item' if lang == 'en' else 'Giá ưu đãi mỗi phần' }}</div>
           <div><b style="font-size:1.35rem;color:var(--o)" id="dm-unit-price"></b> <s class="muted" id="dm-orig-price"></s></div>
         </div>
         <div>
-          <label for="dm-qty" style="margin:0 0 4px">Số lượng đặt giữ</label>
+          <label for="dm-qty" style="margin:0 0 4px">{{ 'Reserve quantity' if lang == 'en' else 'Số lượng đặt giữ' }}</label>
           <div class="qty-row">
             <button type="button" class="qty-btn" id="dm-qty-minus">−</button>
             <input type="number" id="dm-qty" class="qty-input" min="1" value="1">
@@ -314,7 +347,7 @@
 
       <div class="total-bar">
         <div>
-          <div class="muted" style="font-size:.8rem">Thanh toán khi nhận tại cửa hàng</div>
+          <div class="muted" style="font-size:.8rem">{{ 'Pay at store pickup' if lang == 'en' else 'Thanh toán khi nhận tại cửa hàng' }}</div>
           <b style="font-size:1.2rem;color:var(--g)" id="dm-total"></b>
         </div>
         <div style="text-align:right">
@@ -325,16 +358,16 @@
       <form id="dm-form">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div>
-            <label for="dm-name">Tên của bạn (tùy chọn)</label>
-            <input id="dm-name" placeholder="Ví dụ: Minh Anh">
+            <label for="dm-name">{{ 'Your name (optional)' if lang == 'en' else 'Tên của bạn (tùy chọn)' }}</label>
+            <input id="dm-name" placeholder="{{ 'e.g. Alex' if lang == 'en' else 'Ví dụ: Minh Anh' }}">
           </div>
           <div>
-            <label for="dm-phone">Số điện thoại (tùy chọn)</label>
+            <label for="dm-phone">{{ 'Phone (optional)' if lang == 'en' else 'Số điện thoại (tùy chọn)' }}</label>
             <input id="dm-phone" inputmode="tel" placeholder="090xxxxxxx">
           </div>
         </div>
-        <label for="dm-note">Lời nhắn cho cửa hàng (tùy chọn)</label>
-        <input id="dm-note" placeholder="Ví dụ: Mình ghé lấy trong chiều nay nhé">
+        <label for="dm-note">{{ 'Note for store (optional)' if lang == 'en' else 'Lời nhắn cho cửa hàng (tùy chọn)' }}</label>
+        <input id="dm-note" placeholder="{{ 'e.g. Picking up around 5:30 PM' if lang == 'en' else 'Ví dụ: Mình ghé lấy trong chiều nay nhé' }}">
         <div class="flash error" id="dm-err" style="display:none;margin-top:12px"></div>
         <p style="margin:14px 0 0">
           <button type="submit" class="btn warm" id="dm-submit" style="width:100%;padding:12px 18px;font-size:1rem"></button>
@@ -345,19 +378,19 @@
     <div id="dm-receipt-view" style="display:none">
       <div style="text-align:center;padding-top:6px">
         <div style="font-size:2.4rem">🎉</div>
-        <h2 style="margin:4px 0">Đặt giữ thành công!</h2>
-        <p class="muted" style="margin:0">Cảm ơn bạn đã chung tay giải cứu thực phẩm xanh cùng SaveShelf 💚</p>
+        <h2 style="margin:4px 0">{{ 'Reserved Successfully!' if lang == 'en' else 'Đặt giữ thành công!' }}</h2>
+        <p class="muted" style="margin:0">{{ 'Thank you for rescuing food and helping the planet with SaveShelf 💚' if lang == 'en' else 'Cảm ơn bạn đã chung tay giải cứu thực phẩm xanh cùng SaveShelf 💚' }}</p>
       </div>
       <div class="receipt-code">
-        <span class="muted" style="font-size:.82rem">MÃ NHẬN HÀNG CỦA BẠN</span>
+        <span class="muted" style="font-size:.82rem">{{ 'YOUR PICKUP CODE' if lang == 'en' else 'MÃ NHẬN HÀNG CỦA BẠN' }}</span>
         <span class="code" id="rc-code">SS-XXXXXX</span>
-        <button type="button" class="btn sec sm" id="rc-copy">📋 Sao chép mã</button>
+        <button type="button" class="btn sec sm" id="rc-copy">📋 {{ 'Copy code' if lang == 'en' else 'Sao chép mã' }}</button>
       </div>
       <div class="info-box" id="rc-details"></div>
-      <p class="muted" style="font-size:.85rem;text-align:center">💡 Hãy đưa mã này cho nhân viên tại cửa hàng để thanh toán và nhận món nhé.</p>
+      <p class="muted" style="font-size:.85rem;text-align:center">💡 {{ 'Show this code at the store counter to pay and pick up your order.' if lang == 'en' else 'Hãy đưa mã này cho nhân viên tại cửa hàng để thanh toán và nhận món nhé.' }}</p>
       <div style="display:flex;gap:10px;margin-top:14px">
-        <button type="button" class="btn sec" id="rc-view-orders" style="flex:1">🛍️ Xem đơn đã giữ</button>
-        <button type="button" class="btn" id="rc-done" style="flex:1">Tiếp tục săn món</button>
+        <button type="button" class="btn sec" id="rc-view-orders" style="flex:1">🛍️ {{ 'My Reservations' if lang == 'en' else 'Xem đơn đã giữ' }}</button>
+        <button type="button" class="btn" id="rc-done" style="flex:1">{{ 'Keep browsing' if lang == 'en' else 'Tiếp tục săn món' }}</button>
       </div>
     </div>
   </div>
@@ -366,8 +399,8 @@
 <!-- My Reservations Modal -->
 <div class="modal-backdrop" id="res-modal" role="dialog" aria-modal="true" aria-labelledby="rm-title">
   <div class="modal wide">
-    <button type="button" class="modal-close" id="rm-close" aria-label="Đóng">×</button>
-    <h2 id="rm-title" style="margin:0 0 4px">🛍️ Đơn bạn đã đặt giữ</h2>
+    <button type="button" class="modal-close" id="rm-close" aria-label="{{ 'Close' if lang == 'en' else 'Đóng' }}">×</button>
+    <h2 id="rm-title" style="margin:0 0 4px">🛍️ {{ 'Your Reserved Deals' if lang == 'en' else 'Đơn bạn đã đặt giữ' }}</h2>
     <p class="muted" id="rm-summary" style="margin:0 0 14px"></p>
     <div id="rm-list"></div>
   </div>
@@ -376,6 +409,112 @@
 
 {% block scripts %}
 <script>
+const LANG = {{ lang|tojson }};
+const I18N = {
+  vi: {
+    yourPos: "Vị trí của bạn",
+    noGeo: "Trình duyệt không hỗ trợ định vị. Hãy bấm lên bản đồ để chọn vị trí.",
+    gettingGeo: "Đang lấy vị trí của bạn…",
+    geoFail: "Không lấy được vị trí GPS. Hãy bấm trực tiếp lên bản đồ để chọn vị trí của bạn.",
+    noDealsTitle: r => `Chưa có ưu đãi nào trong bán kính ${r} km.`,
+    noDealsHint: "Thử tăng bán kính, đổi nhóm hàng hoặc bấm sang khu vực khác trên bản đồ nhé!",
+    lowStock: q => `Chỉ còn ${q} phần!`,
+    stockLeft: q => `· Còn ${q} phần`,
+    expPrefix: "HSD",
+    save: amt => `Tiết kiệm ${amt}`,
+    reserveBtn: "🛒 Đặt giữ",
+    popupReserve: "🛒 Đặt giữ món này",
+    leftWord: "còn",
+    away: km => `cách bạn ${km} km`,
+    leftBadge: q => `Còn ${q} phần`,
+    totalSave: amt => `💚 Tiết kiệm ${amt}`,
+    confirmBtn: tot => `🛒 Xác nhận đặt giữ · ${tot}`,
+    reserving: "Đang giữ món cho bạn…",
+    reserveErr: "Không thể đặt giữ lúc này.",
+    totalPayStore: "Tổng thanh toán tại quầy:",
+    savedBadge: amt => `Tiết kiệm ${amt}`,
+    mapsBtn: "🗺️ Mở chỉ đường Google Maps",
+    reservedToast: (q, name, code) => `🎉 Đã đặt giữ ${q}× ${name} (Mã: ${code})`,
+    copied: code => `📋 Đã sao chép mã ${code}`,
+    yourCode: code => `Mã của bạn: ${code}`,
+    resSummary: (qty, amt) => `💚 Bạn đã giải cứu ${qty} phần thực phẩm và tiết kiệm được ${amt}!`,
+    resEmpty: "Bạn chưa đặt giữ món nào. Hãy chọn một ưu đãi gần bạn để đặt giữ ngay nhé!",
+    resEmptyBox: "🌱 Chưa có đơn đặt giữ nào.",
+    stReserved: "🕒 Đang giữ tại quầy",
+    stCompleted: "✅ Đã nhận hàng",
+    stCancelled: "Đã hủy",
+    codeLabel: "Mã nhận:",
+    totalLabel: "Tổng:",
+    savedInline: amt => `(tiết kiệm ${amt})`,
+    directions: "🗺️ Chỉ đường",
+    cancelHold: "Hủy giữ",
+    cancelErr: "Không thể hủy đơn.",
+    cancelledToast: code => `Đã hủy mã ${code} và hoàn lại số lượng cho cửa hàng.`,
+    foundDeals: (c, r) => `✨ Tìm thấy ${c} ưu đãi trong bán kính ${r} km. Bấm vào món bất kỳ để đặt giữ!`,
+    loadErr: msg => "Lỗi tải dữ liệu: " + msg,
+    pickPosFirst: "Hãy chọn vị trí của bạn trước.",
+    notifyEnabled: "Đã bật thông báo. Giữ trang này mở để nhận tin ưu đãi mới.",
+    notifyOffBtn: "🔕 Tắt thông báo",
+    notifyOnBtn: "🔔 Bật thông báo ưu đãi gần tôi",
+    notifyOnText: "Đang theo dõi ưu đãi mới trong bán kính đã chọn (kiểm tra mỗi 30 giây).",
+    notifyOffText: "Nhận thông báo ngay khi có món cận date mới trong bán kính bạn chọn.",
+    notifTitle: "SaveShelf – Ưu đãi gần bạn",
+    notifSingle: t => `${t.store_name} (${t.distance_km} km): ${t.name} giảm ${t.discount_percent}% còn ${fmt(t.sale_price)}`,
+    notifMulti: (n, t) => `${n} ưu đãi cận date mới gần bạn, như ${t.name} giảm ${t.discount_percent}% tại ${t.store_name}`
+  },
+  en: {
+    yourPos: "Your location",
+    noGeo: "Your browser does not support geolocation. Click on the map to choose a location.",
+    gettingGeo: "Getting your location…",
+    geoFail: "Could not get GPS location. Please click directly on the map to pick a spot.",
+    noDealsTitle: r => `No deals found within ${r} km.`,
+    noDealsHint: "Try increasing the radius, changing the category, or clicking another area on the map!",
+    lowStock: q => `Only ${q} left!`,
+    stockLeft: q => `· ${q} left`,
+    expPrefix: "Exp",
+    save: amt => `Save ${amt}`,
+    reserveBtn: "🛒 Reserve",
+    popupReserve: "🛒 Reserve this deal",
+    leftWord: "left",
+    away: km => `${km} km away`,
+    leftBadge: q => `${q} available`,
+    totalSave: amt => `💚 Save ${amt}`,
+    confirmBtn: tot => `🛒 Confirm Reservation · ${tot}`,
+    reserving: "Reserving for you…",
+    reserveErr: "Unable to reserve right now.",
+    totalPayStore: "Total due at store pickup:",
+    savedBadge: amt => `Save ${amt}`,
+    mapsBtn: "🗺️ Open Google Maps Directions",
+    reservedToast: (q, name, code) => `🎉 Reserved ${q}× ${name} (Code: ${code})`,
+    copied: code => `📋 Copied code ${code}`,
+    yourCode: code => `Your code: ${code}`,
+    resSummary: (qty, amt) => `💚 You've rescued ${qty} item(s) and saved ${amt} in total!`,
+    resEmpty: "You have no reservations yet. Pick a nearby deal to reserve it!",
+    resEmptyBox: "🌱 No reservations yet.",
+    stReserved: "🕒 Reserved at store",
+    stCompleted: "✅ Picked up",
+    stCancelled: "Cancelled",
+    codeLabel: "Pickup code:",
+    totalLabel: "Total:",
+    savedInline: amt => `(saved ${amt})`,
+    directions: "🗺️ Directions",
+    cancelHold: "Cancel",
+    cancelErr: "Could not cancel reservation.",
+    cancelledToast: code => `Cancelled ${code} and returned items to store stock.`,
+    foundDeals: (c, r) => `✨ Found ${c} deal(s) within ${r} km. Click any deal to reserve!`,
+    loadErr: msg => "Error loading deals: " + msg,
+    pickPosFirst: "Please choose your location first.",
+    notifyEnabled: "Alerts enabled. Keep this page open to get notified of new deals.",
+    notifyOffBtn: "🔕 Turn off alerts",
+    notifyOnBtn: "🔔 Turn on nearby deal alerts",
+    notifyOnText: "Monitoring new deals within your chosen radius (checking every 30s).",
+    notifyOffText: "Get instant alerts when new near-expiry deals appear within your chosen radius.",
+    notifTitle: "SaveShelf – Nearby Deals",
+    notifSingle: t => `${t.store_name} (${t.distance_km} km): ${t.name} ${t.discount_percent}% off, now ${fmt(t.sale_price)}`,
+    notifMulti: (n, t) => `${n} new near-expiry deals nearby, such as ${t.name} (${t.discount_percent}% off) at ${t.store_name}`
+  }
+}[LANG];
+
 const $ = s => document.querySelector(s);
 const fmt = n => Number(n).toLocaleString("vi-VN") + "₫";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -405,7 +544,7 @@ let activeDeal = null;
 // Decorate category pills with icons
 document.querySelectorAll("#cat-pills .cat-pill").forEach(btn => {
   const c = btn.dataset.cat;
-  if (c) btn.textContent = `${catIcon(c)} ${c}`;
+  if (c) btn.textContent = `${catIcon(c)} ${btn.dataset.label || c}`;
   btn.onclick = () => {
     $("#category").value = c;
     syncCategoryPills();
@@ -420,13 +559,13 @@ function syncCategoryPills(){
   });
 }
 
-const map = L.map("map").setView(pos ? [pos.lat, pos.lng] : [10.7769, 106.7009], 14);
+const map = L.map("map").setView(pos ? [pos.lat, pos.lng] : [10.94, 106.66], pos ? 14 : 11);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"}).addTo(map);
 let me = null, circle = null, markers = L.layerGroup().addTo(map);
 
 function setPos(lat, lng, fromUser){
   pos = {lat, lng}; store.set("ss_pos", pos);
-  if (me) me.setLatLng(pos); else me = L.marker([lat, lng], {title:"Vị trí của bạn"}).addTo(map);
+  if (me) me.setLatLng(pos); else me = L.marker([lat, lng], {title: I18N.yourPos}).addTo(map);
   if (fromUser) map.setView([lat, lng], 14);
   load(false);
 }
@@ -434,16 +573,13 @@ map.on("click", e => setPos(e.latlng.lat, e.latlng.lng, false));
 
 function locate(){
   if (!navigator.geolocation){
-    $("#status").textContent = "Trình duyệt không hỗ trợ định vị. Bạn có thể bấm lên bản đồ hoặc dùng “Xem thử quanh Quận 1”.";
+    $("#status").textContent = I18N.noGeo;
     return;
   }
-  $("#status").textContent = "Đang lấy vị trí của bạn…";
+  $("#status").textContent = I18N.gettingGeo;
   navigator.geolocation.getCurrentPosition(
     p => setPos(p.coords.latitude, p.coords.longitude, true),
-    () => {
-      $("#status").textContent = "Chưa lấy được vị trí GPS. Bạn có thể bấm lên bản đồ hoặc bấm “Xem thử quanh Quận 1”.";
-      if (!pos) setPos(10.7769, 106.7009, true);
-    },
+    () => { $("#status").textContent = I18N.geoFail; },
     {enableHighAccuracy:true, timeout:8000});
 }
 
@@ -463,19 +599,24 @@ function render(data){
   if (!data.deals.length){
     box.innerHTML = `<div class="card empty">
       <div style="font-size:2.2rem;margin-bottom:6px">🍃</div>
-      <b>Chưa có ưu đãi nào trong bán kính ${data.radius} km.</b><br>
-      <span class="muted">Thử tăng bán kính, đổi nhóm hàng, hoặc bấm “Xem thử quanh Quận 1” để khám phá nhé!</span>
+      <b>${I18N.noDealsTitle(data.radius)}</b><br>
+      <span class="muted">${I18N.noDealsHint}</span>
     </div>`;
     return;
   }
 
   box.innerHTML = data.deals.map(d => {
     const saved = Math.max(0, d.original_price - d.sale_price);
-    const lowStock = d.quantity <= 3 ? `<span class="badge urgent">Chỉ còn ${d.quantity} phần!</span>` : `<span class="muted">· Còn ${d.quantity} phần</span>`;
+    const lowStock = d.quantity <= 3
+      ? `<span class="badge urgent">${I18N.lowStock(d.quantity)}</span>`
+      : `<span class="muted">${I18N.stockLeft(d.quantity)}</span>`;
+    const thumb = d.store_image
+      ? `<img class="deal-store-img" src="${esc(d.store_image)}" alt="${esc(d.store_name)}">`
+      : `<div class="deal-ico">${catIcon(d.category)}</div>`;
     return `
     <div class="card deal" data-id="${d.id}">
       <div class="deal-main">
-        <div class="deal-ico">${catIcon(d.category)}</div>
+        ${thumb}
         <div style="min-width:0">
           <h3>${esc(d.name)}</h3>
           <div class="muted">🏪 <b>${esc(d.store_name)}</b> · ${d.distance_km} km</div>
@@ -483,7 +624,7 @@ function render(data){
           <div class="deal-meta">
             ${badge(d)}
             <span class="badge off">-${d.discount_percent}%</span>
-            <span class="muted">HSD ${d.expiry_date.split("-").reverse().join("/")}</span>
+            <span class="muted">${I18N.expPrefix} ${d.expiry_date.split("-").reverse().join("/")}</span>
             ${lowStock}
           </div>
         </div>
@@ -492,9 +633,9 @@ function render(data){
         <div>
           <b>${fmt(d.sale_price)}</b>
           <s>${fmt(d.original_price)}</s>
-          <div class="save-tag">Tiết kiệm ${fmt(saved)}</div>
+          <div class="save-tag">${I18N.save(fmt(saved))}</div>
         </div>
-        <button type="button" class="btn sm warm reserve-btn" data-id="${d.id}">🛒 Đặt giữ</button>
+        <button type="button" class="btn sm warm reserve-btn" data-id="${d.id}">${I18N.reserveBtn}</button>
       </div>
     </div>`;
   }).join("");
@@ -502,15 +643,16 @@ function render(data){
   const byStore = {};
   data.deals.forEach(d => (byStore[d.store_id] ||= {d, list: []}).list.push(d));
   Object.values(byStore).forEach(({d, list}) => {
-    const html = `<b>🏪 ${esc(d.store_name)}</b><br><span style="color:#5f7265">${esc(d.address)}</span>` +
+    const imgHtml = d.store_image ? `<img class="popup-store-img" src="${esc(d.store_image)}" alt="${esc(d.store_name)}">` : "";
+    const html = `${imgHtml}<b>🏪 ${esc(d.store_name)}</b><br><span style="color:#5f7265">${esc(d.address)}</span>` +
       list.map(x => `<div class="popup-deal">
-        <b>${esc(x.name)}</b> – <b style="color:#e97724">${fmt(x.sale_price)}</b> (-${x.discount_percent}%) · còn ${x.quantity}<br>
-        <button type="button" class="popup-btn" onclick="window.openDealModal(${x.id})">🛒 Đặt giữ món này</button>
+        <b>${esc(x.name)}</b> – <b style="color:#e97724">${fmt(x.sale_price)}</b> (-${x.discount_percent}%) · ${I18N.leftWord} ${x.quantity}<br>
+        <button type="button" class="popup-btn" onclick="window.openDealModal(${x.id})">${I18N.popupReserve}</button>
       </div>`).join("");
     L.marker([d.lat, d.lng]).bindPopup(html).addTo(markers);
   });
 
-  box.querySelectorAll(".deal").forEach(el => el.onclick = e => {
+  box.querySelectorAll(".deal").forEach(el => el.onclick = () => {
     const id = Number(el.dataset.id);
     const d = currentDeals.find(x => x.id === id);
     if (!d) return;
@@ -528,8 +670,8 @@ function updateModalTotals(){
   const total = activeDeal.sale_price * qty;
   const saved = Math.max(0, (activeDeal.original_price - activeDeal.sale_price) * qty);
   $("#dm-total").textContent = fmt(total);
-  $("#dm-saved").textContent = `💚 Tiết kiệm ${fmt(saved)}`;
-  $("#dm-submit").textContent = `🛒 Xác nhận đặt giữ · ${fmt(total)}`;
+  $("#dm-saved").textContent = I18N.totalSave(fmt(saved));
+  $("#dm-submit").textContent = I18N.confirmBtn(fmt(total));
 }
 
 function openDealModal(dealOrId){
@@ -543,13 +685,22 @@ function openDealModal(dealOrId){
   $("#dm-submit").disabled = false;
 
   $("#dm-ico").textContent = catIcon(d.category);
-  $("#dm-cat").textContent = d.category;
+  $("#dm-cat").textContent = d.category_label || d.category;
   $("#dm-title").textContent = d.name;
-  $("#dm-store").textContent = `🏪 ${d.store_name} · cách bạn ${d.distance_km} km`;
+  const dmImg = $("#dm-store-img");
+  if (d.store_image) {
+    dmImg.src = d.store_image;
+    dmImg.alt = d.store_name;
+    dmImg.style.display = "block";
+  } else {
+    dmImg.style.display = "none";
+    dmImg.src = "";
+  }
+  $("#dm-store").textContent = `🏪 ${d.store_name} · ${I18N.away(d.distance_km)}`;
   $("#dm-addr").textContent = `${d.address}${d.phone ? " · ☎ " + d.phone : ""}`;
   $("#dm-badges").innerHTML = `${badge(d)} <span class="badge off">-${d.discount_percent}%</span>
-    <span class="badge cat">HSD ${d.expiry_date.split("-").reverse().join("/")}</span>
-    <span class="badge cat">Còn ${d.quantity} phần</span>`;
+    <span class="badge cat">${I18N.expPrefix} ${d.expiry_date.split("-").reverse().join("/")}</span>
+    <span class="badge cat">${I18N.leftBadge(d.quantity)}</span>`;
 
   $("#dm-unit-price").textContent = fmt(d.sale_price);
   $("#dm-orig-price").textContent = fmt(d.original_price);
@@ -590,16 +741,16 @@ $("#dm-form").onsubmit = async e => {
 
   $("#dm-err").style.display = "none";
   $("#dm-submit").disabled = true;
-  $("#dm-submit").textContent = "Đang giữ món cho bạn…";
+  $("#dm-submit").textContent = I18N.reserving;
 
   try {
-    const r = await fetch(`/api/deals/${activeDeal.id}/reserve`, {
+    const r = await fetch(`/api/deals/${activeDeal.id}/reserve?lang=${LANG}`, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({quantity: qty, buyer_name, buyer_phone, note})
     });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error || "Không thể đặt giữ lúc này.");
+    if (!r.ok) throw new Error(data.error || I18N.reserveErr);
     const res = data.reservation;
 
     const list = store.get("ss_reservations", []);
@@ -611,15 +762,15 @@ $("#dm-form").onsubmit = async e => {
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(res.lat + "," + res.lng)}`;
     $("#rc-details").innerHTML = `
       <div><b>${catIcon(res.category)} ${esc(res.item_name)}</b> × <b>${res.quantity}</b></div>
-      <div style="margin-top:4px">Tổng thanh toán tại quầy: <b style="color:var(--o)">${fmt(res.total_price)}</b>
-        <span class="badge ok">Tiết kiệm ${fmt(res.saved_amount)}</span></div>
+      <div style="margin-top:4px">${I18N.totalPayStore} <b style="color:var(--o)">${fmt(res.total_price)}</b>
+        <span class="badge ok">${I18N.savedBadge(fmt(res.saved_amount))}</span></div>
       <div class="muted" style="margin-top:6px">🏪 ${esc(res.store_name)} · ${esc(res.address)}</div>
-      <div style="margin-top:8px"><a href="${mapsUrl}" target="_blank" rel="noopener" class="btn sec sm">🗺️ Mở chỉ đường Google Maps</a></div>
+      <div style="margin-top:8px"><a href="${mapsUrl}" target="_blank" rel="noopener" class="btn sec sm">${I18N.mapsBtn}</a></div>
     `;
     $("#dm-form-view").style.display = "none";
     $("#dm-receipt-view").style.display = "";
 
-    toast(`🎉 Đã đặt giữ ${res.quantity}× ${res.item_name} (Mã: ${res.code})`);
+    toast(I18N.reservedToast(res.quantity, res.item_name, res.code));
     load(false);
   } catch (err) {
     $("#dm-err").textContent = err.message;
@@ -633,9 +784,9 @@ $("#rc-copy").onclick = async () => {
   const code = $("#rc-code").textContent;
   try {
     await navigator.clipboard.writeText(code);
-    toast(`📋 Đã sao chép mã ${code}`);
+    toast(I18N.copied(code));
   } catch(e) {
-    toast(`Mã của bạn: ${code}`);
+    toast(I18N.yourCode(code));
   }
 };
 $("#rc-view-orders").onclick = () => { closeDealModal(); openResModal(); };
@@ -655,7 +806,7 @@ async function openResModal(){
 
   if (codes.length){
     try {
-      const r = await fetch("/api/reservations?codes=" + encodeURIComponent(codes.join(",")));
+      const r = await fetch(`/api/reservations?lang=${LANG}&codes=` + encodeURIComponent(codes.join(",")));
       if (r.ok){
         const data = await r.json();
         if (Array.isArray(data.reservations) && data.reservations.length){
@@ -671,19 +822,19 @@ async function openResModal(){
   const totalSaved = activeOrDone.reduce((s, x) => s + (x.saved_amount || 0), 0);
   const totalQty = activeOrDone.reduce((s, x) => s + (x.quantity || 0), 0);
   $("#rm-summary").textContent = items.length
-    ? `💚 Bạn đã giải cứu ${totalQty} phần thực phẩm và tiết kiệm được ${fmt(totalSaved)}!`
-    : "Bạn chưa đặt giữ món nào. Hãy chọn một ưu đãi gần bạn để đặt giữ ngay nhé!";
+    ? I18N.resSummary(totalQty, fmt(totalSaved))
+    : I18N.resEmpty;
 
   if (!items.length){
-    $("#rm-list").innerHTML = `<div class="empty" style="padding:20px 10px">🌱 Chưa có đơn đặt giữ nào.</div>`;
+    $("#rm-list").innerHTML = `<div class="empty" style="padding:20px 10px">${I18N.resEmptyBox}</div>`;
     return;
   }
 
   const statusBadge = st => st === "reserved"
-    ? `<span class="badge ok">🕒 Đang giữ tại quầy</span>`
+    ? `<span class="badge ok">${I18N.stReserved}</span>`
     : st === "completed"
-      ? `<span class="badge cat">✅ Đã nhận hàng</span>`
-      : `<span class="badge urgent">Đã hủy</span>`;
+      ? `<span class="badge cat">${I18N.stCompleted}</span>`
+      : `<span class="badge urgent">${I18N.stCancelled}</span>`;
 
   $("#rm-list").innerHTML = items.map(x => {
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.lat + "," + x.lng)}`;
@@ -694,13 +845,13 @@ async function openResModal(){
         ${statusBadge(x.status)}
       </div>
       <div style="margin:6px 0;font-size:.92rem">
-        Mã nhận: <b style="color:var(--o);letter-spacing:.04em">${esc(x.code)}</b> ·
-        Tổng: <b>${fmt(x.total_price)}</b> <span class="muted">(tiết kiệm ${fmt(x.saved_amount)})</span>
+        ${I18N.codeLabel} <b style="color:var(--o);letter-spacing:.04em">${esc(x.code)}</b> ·
+        ${I18N.totalLabel} <b>${fmt(x.total_price)}</b> <span class="muted">${I18N.savedInline(fmt(x.saved_amount))}</span>
       </div>
       <div class="muted" style="font-size:.86rem">🏪 ${esc(x.store_name)} · ${esc(x.address)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn sec sm">🗺️ Chỉ đường</a>
-        ${x.status === "reserved" ? `<button type="button" class="btn warn sm cancel-res" data-code="${esc(x.code)}">Hủy giữ</button>` : ""}
+        <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn sec sm">${I18N.directions}</a>
+        ${x.status === "reserved" ? `<button type="button" class="btn warn sm cancel-res" data-code="${esc(x.code)}">${I18N.cancelHold}</button>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -709,13 +860,13 @@ async function openResModal(){
     const code = btn.dataset.code;
     btn.disabled = true;
     try {
-      const r = await fetch(`/api/reservations/${encodeURIComponent(code)}/cancel`, {method: "POST"});
+      const r = await fetch(`/api/reservations/${encodeURIComponent(code)}/cancel?lang=${LANG}`, {method: "POST"});
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Không thể hủy đơn.");
+      if (!r.ok) throw new Error(data.error || I18N.cancelErr);
       const updated = getLocalReservations().map(x => x.code === code ? {...x, status: "cancelled"} : x);
       store.set("ss_reservations", updated);
       updateMyResCount();
-      toast(`Đã hủy mã ${code} và hoàn lại số lượng cho cửa hàng.`);
+      toast(I18N.cancelledToast(code));
       openResModal();
       load(false);
     } catch(err){
@@ -745,44 +896,40 @@ function notifyNew(deals){
   store.set("ss_seen", [...seen].slice(-500));
   if (!notifyOn) return;
   const top = fresh[0];
-  const msg = fresh.length === 1
-    ? `${top.store_name} (${top.distance_km} km): ${top.name} giảm ${top.discount_percent}% còn ${fmt(top.sale_price)}`
-    : `${fresh.length} ưu đãi cận date mới gần bạn, như ${top.name} giảm ${top.discount_percent}% tại ${top.store_name}`;
+  const msg = fresh.length === 1 ? I18N.notifSingle(top) : I18N.notifMulti(fresh.length, top);
   toast("🔔 " + msg);
   if ("Notification" in window && Notification.permission === "granted")
-    new Notification("SaveShelf – Ưu đãi gần bạn", {body: msg});
+    new Notification(I18N.notifTitle, {body: msg});
 }
 
 let first = true;
 async function load(poll){
   if (!pos) return;
   const q = new URLSearchParams({lat: pos.lat, lng: pos.lng, radius: $("#radius").value,
-    days: $("#days").value, category: $("#category").value, sort: $("#sort").value});
+    days: $("#days").value, category: $("#category").value, sort: $("#sort").value, lang: LANG});
   try {
     const r = await fetch("/api/deals?" + q); const data = await r.json();
     if (!r.ok) throw new Error(data.error);
-    $("#status").textContent = `✨ Tìm thấy ${data.count} ưu đãi trong bán kính ${data.radius} km. Bấm vào món bất kỳ để đặt giữ!`;
+    $("#status").textContent = I18N.foundDeals(data.count, data.radius);
     render(data);
     if (first){ data.deals.forEach(d => seen.add(d.id)); store.set("ss_seen", [...seen].slice(-500)); first = false; }
     else if (poll) notifyNew(data.deals);
-  } catch(e){ $("#status").textContent = "Lỗi tải dữ liệu: " + e.message; }
+  } catch(e){ $("#status").textContent = I18N.loadErr(e.message); }
 }
 
 async function enableNotify(){
-  if (!pos){ toast("Hãy chọn vị trí của bạn trước."); return; }
+  if (!pos){ toast(I18N.pickPosFirst); return; }
   if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
   notifyOn = true; store.set("ss_notify", true); updateNotifyUi();
-  toast("Đã bật thông báo. Giữ trang này mở để nhận tin ưu đãi mới.");
+  toast(I18N.notifyEnabled);
 }
 function updateNotifyUi(){
-  $("#btn-notify").textContent = notifyOn ? "🔕 Tắt thông báo" : "🔔 Bật thông báo ưu đãi gần tôi";
-  $("#notify-state").textContent = notifyOn ? "Đang theo dõi ưu đãi mới trong bán kính đã chọn (kiểm tra mỗi 30 giây)." :
-    "Nhận thông báo ngay khi có món cận date mới trong bán kính bạn chọn.";
+  $("#btn-notify").textContent = notifyOn ? I18N.notifyOffBtn : I18N.notifyOnBtn;
+  $("#notify-state").textContent = notifyOn ? I18N.notifyOnText : I18N.notifyOffText;
 }
 
 $("#btn-notify").onclick = () => { if (notifyOn){ notifyOn = false; store.set("ss_notify", false); updateNotifyUi(); } else enableNotify(); };
 $("#btn-locate").onclick = locate;
-$("#btn-demo-loc").onclick = () => setPos(10.7769, 106.7009, true);
 ["radius","days","category","sort"].forEach(id => $("#"+id).onchange = () => {
   if (id === "category") syncCategoryPills();
   first = true;

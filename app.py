@@ -9,8 +9,8 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from functools import wraps
 
-from flask import (Flask, flash, g, jsonify, redirect, render_template,
-                   request, session, url_for)
+from flask import (Flask, abort, flash, g, jsonify, make_response, redirect,
+                   render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -18,11 +18,51 @@ DB_PATH = os.environ.get("SAVESHELF_DB", os.path.join(BASE_DIR, "saveshelf.db"))
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "doi-khoa-bi-mat-nay-khi-trien-khai")
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+MAX_IMAGE_BYTES = 3 * 1024 * 1024
 
 CATEGORIES = ["Rau củ quả", "Thịt cá", "Sữa & trứng", "Bánh mì & bánh ngọt",
               "Đồ uống", "Đồ khô & đóng gói", "Đồ ăn chế biến sẵn", "Khác"]
+CATEGORIES_EN = {
+    "Rau củ quả": "Fruits & Veggies",
+    "Thịt cá": "Meat & Seafood",
+    "Sữa & trứng": "Dairy & Eggs",
+    "Bánh mì & bánh ngọt": "Bakery & Pastries",
+    "Đồ uống": "Beverages",
+    "Đồ khô & đóng gói": "Pantry & Dry Goods",
+    "Đồ ăn chế biến sẵn": "Ready-to-Eat",
+    "Khác": "Other",
+}
 MAX_DAYS_WINDOW = 7          # "cận date" = còn tối đa 7 ngày
 MIN_DISCOUNT = 10            # cửa hàng phải giảm tối thiểu 10%
+
+
+def get_lang():
+    lang = request.args.get("lang") or session.get("lang") or request.cookies.get("ss_lang") or "vi"
+    return "en" if lang == "en" else "vi"
+
+
+def msg(vi, en):
+    return en if get_lang() == "en" else vi
+
+
+@app.context_processor
+def inject_i18n():
+    lang = get_lang()
+    cat_labels = {c: (CATEGORIES_EN.get(c, c) if lang == "en" else c) for c in CATEGORIES}
+    return {"lang": lang, "cat_labels": cat_labels}
+
+
+@app.route("/lang/<lang>")
+def set_lang(lang):
+    chosen = "en" if lang == "en" else "vi"
+    session["lang"] = chosen
+    target = request.referrer or url_for("index")
+    if not target.startswith(request.host_url) and not target.startswith("/"):
+        target = url_for("index")
+    resp = make_response(redirect(target))
+    resp.set_cookie("ss_lang", chosen, max_age=31536000, samesite="Lax")
+    return resp
 
 
 # ----------------------------------------------------------------- Database
@@ -50,7 +90,9 @@ CREATE TABLE IF NOT EXISTS stores (
     address TEXT NOT NULL,
     phone TEXT,
     lat REAL NOT NULL,
-    lng REAL NOT NULL
+    lng REAL NOT NULL,
+    image_blob BLOB,
+    image_mime TEXT
 );
 CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,65 +127,113 @@ def init_db():
     db = sqlite3.connect(DB_PATH)
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(stores)").fetchall()}
+    if "image_blob" not in cols:
+        db.execute("ALTER TABLE stores ADD COLUMN image_blob BLOB")
+    if "image_mime" not in cols:
+        db.execute("ALTER TABLE stores ADD COLUMN image_mime TEXT")
     db.commit()
     db.close()
 
 
 def seed_demo():
-    """Dữ liệu mẫu quanh Quận 1, TP.HCM (chỉ chạy khi DB trống hoặc khi toàn bộ món mẫu đã hết hạn)."""
+    """Dữ liệu mẫu quanh Quận 1 (TP.HCM) và Thới Hòa (Bến Cát, Bình Dương)."""
     db = sqlite3.connect(DB_PATH)
     today = date.today()
-    if db.execute("SELECT COUNT(*) FROM stores").fetchone()[0]:
-        # Nếu tất cả món của các cửa hàng mẫu (@demo.vn) đều đã qua hạn, làm mới lại ngày để demo luôn hoạt động
-        active_demo = db.execute(
-            """SELECT COUNT(*) FROM items i JOIN stores s ON s.id = i.store_id
-               WHERE s.email LIKE '%@demo.vn' AND i.expiry_date >= ?""",
-            (today.isoformat(),),
-        ).fetchone()[0]
-        if active_demo == 0:
-            demo_rows = db.execute(
-                """SELECT i.id, i.quantity FROM items i JOIN stores s ON s.id = i.store_id
-                   WHERE s.email LIKE '%@demo.vn' ORDER BY i.id"""
-            ).fetchall()
-            offsets = [0, 1, 3, 2, 6, 1, 2, 5, 2]
-            default_qtys = [15, 10, 40, 20, 30, 12, 25, 18, 35]
-            for idx, (item_id, qty) in enumerate(demo_rows):
-                off = offsets[idx % len(offsets)]
-                new_qty = qty if qty > 0 else default_qtys[idx % len(default_qtys)]
-                db.execute(
-                    "UPDATE items SET expiry_date=?, quantity=? WHERE id=?",
-                    ((today + timedelta(days=off)).isoformat(), new_qty, item_id),
-                )
-            db.commit()
-        db.close()
-        return
-    pw = generate_password_hash("123456")
-    stores = [
-        ("Tiệm Bánh Hoa Sữa", "hoasua@demo.vn", "12 Nguyễn Huệ, Quận 1", "0901234567", 10.7742, 106.7030),
-        ("Siêu thị mini Bình An", "binhan@demo.vn", "45 Lê Lợi, Quận 1", "0902345678", 10.7731, 106.6988),
-        ("Cửa hàng Rau Sạch Xanh", "rauxanh@demo.vn", "88 Pasteur, Quận 3", "0903456789", 10.7835, 106.6951),
-        ("Sữa & Trứng Gia Đình", "suatrung@demo.vn", "20 Hai Bà Trưng, Quận 1", "0904567890", 10.7889, 106.7007),
-    ]
-    for s in stores:
-        db.execute("INSERT INTO stores(name,email,password_hash,address,phone,lat,lng) VALUES(?,?,?,?,?,?,?)",
-                   (s[0], s[1], pw, s[2], s[3], s[4], s[5]))
-    today = date.today()
     now = datetime.now().isoformat(timespec="seconds")
-    items = [
-        (1, "Bánh mì sandwich nguyên cám", "Bánh mì & bánh ngọt", 32000, 50, 0, 15),
-        (1, "Bánh su kem (hộp 6)", "Bánh mì & bánh ngọt", 60000, 40, 1, 10),
-        (2, "Sữa tươi tiệt trùng 1L", "Sữa & trứng", 35000, 30, 3, 40),
-        (2, "Xúc xích heo (gói 500g)", "Thịt cá", 78000, 35, 2, 20),
-        (2, "Mì ý Barilla 500g", "Đồ khô & đóng gói", 52000, 25, 6, 30),
-        (3, "Cải bó xôi (500g)", "Rau củ quả", 40000, 45, 1, 12),
-        (3, "Cà chua bi hộp 300g", "Rau củ quả", 30000, 30, 2, 25),
-        (4, "Trứng gà ta (vỉ 10)", "Sữa & trứng", 48000, 20, 5, 18),
-        (4, "Sữa chua uống men sống (lốc 4)", "Sữa & trứng", 28000, 40, 2, 35),
+    pw = generate_password_hash("123456")
+
+    demo_catalog = [
+        {
+            "store": ("Tiệm Bánh Hoa Sữa", "hoasua@demo.vn", "12 Nguyễn Huệ, Quận 1", "0901234567", 10.7742, 106.7030),
+            "items": [
+                ("Bánh mì sandwich nguyên cám", "Bánh mì & bánh ngọt", 32000, 50, 0, 15),
+                ("Bánh su kem (hộp 6)", "Bánh mì & bánh ngọt", 60000, 40, 1, 10),
+            ],
+        },
+        {
+            "store": ("Siêu thị mini Bình An", "binhan@demo.vn", "45 Lê Lợi, Quận 1", "0902345678", 10.7731, 106.6988),
+            "items": [
+                ("Sữa tươi tiệt trùng 1L", "Sữa & trứng", 35000, 30, 3, 40),
+                ("Xúc xích heo (gói 500g)", "Thịt cá", 78000, 35, 2, 20),
+                ("Mì ý Barilla 500g", "Đồ khô & đóng gói", 52000, 25, 6, 30),
+            ],
+        },
+        {
+            "store": ("Cửa hàng Rau Sạch Xanh", "rauxanh@demo.vn", "88 Pasteur, Quận 3", "0903456789", 10.7835, 106.6951),
+            "items": [
+                ("Cải bó xôi (500g)", "Rau củ quả", 40000, 45, 1, 12),
+                ("Cà chua bi hộp 300g", "Rau củ quả", 30000, 30, 2, 25),
+            ],
+        },
+        {
+            "store": ("Sữa & Trứng Gia Đình", "suatrung@demo.vn", "20 Hai Bà Trưng, Quận 1", "0904567890", 10.7889, 106.7007),
+            "items": [
+                ("Trứng gà ta (vỉ 10)", "Sữa & trứng", 48000, 20, 5, 18),
+                ("Sữa chua uống men sống (lốc 4)", "Sữa & trứng", 28000, 40, 2, 35),
+            ],
+        },
+        {
+            "store": ("Bách Hóa Thới Hòa", "bachhoathoihoa@demo.vn", "102 Đường NE8, P. Thới Hòa, Bến Cát, Bình Dương", "02743551122", 11.0962, 106.6345),
+            "items": [
+                ("Sữa chua Nha Đam (lốc 4)", "Sữa & trứng", 32000, 40, 2, 20),
+                ("Bánh mì ngọt nhân đậu đỏ", "Bánh mì & bánh ngọt", 25000, 50, 0, 12),
+                ("Nước cam ép tươi 1L", "Đồ uống", 45000, 35, 1, 14),
+            ],
+        },
+        {
+            "store": ("Nông Sản Sạch Mỹ Phước", "nongsanmp@demo.vn", "48 Đường DJ5, Mỹ Phước 3, P. Thới Hòa, Bình Dương", "02743553344", 11.0924, 106.6295),
+            "items": [
+                ("Xà lách thủy canh (400g)", "Rau củ quả", 36000, 45, 1, 15),
+                ("Thịt ức gà phi lê (500g)", "Thịt cá", 68000, 30, 2, 10),
+                ("Cơm cuộn kimbap thập cẩm", "Đồ ăn chế biến sẵn", 42000, 50, 0, 8),
+            ],
+        },
+        {
+            "store": ("Tạp Hóa Cổng Xanh QL13", "congxanh@demo.vn", "Quốc lộ 13, P. Thới Hòa, Bến Cát, Bình Dương", "02743556677", 11.0948, 106.6202),
+            "items": [
+                ("Trứng vịt tươi (vỉ 10)", "Sữa & trứng", 42000, 25, 4, 22),
+                ("Bánh quy bơ hộp thiếc 200g", "Đồ khô & đóng gói", 65000, 30, 5, 16),
+            ],
+        },
     ]
-    for sid, name, cat, price, disc, days, qty in items:
-        db.execute("""INSERT INTO items(store_id,name,category,original_price,discount_percent,
-                      expiry_date,quantity,created_at) VALUES(?,?,?,?,?,?,?,?)""",
-                   (sid, name, cat, price, disc, (today + timedelta(days=days)).isoformat(), qty, now))
+
+    for entry in demo_catalog:
+        s = entry["store"]
+        existing = db.execute("SELECT id FROM stores WHERE email=?", (s[1],)).fetchone()
+        if existing is None:
+            cur = db.execute(
+                "INSERT INTO stores(name,email,password_hash,address,phone,lat,lng) VALUES(?,?,?,?,?,?,?)",
+                (s[0], s[1], pw, s[2], s[3], s[4], s[5]),
+            )
+            sid = cur.lastrowid
+            for name, cat, price, disc, days, qty in entry["items"]:
+                db.execute(
+                    """INSERT INTO items(store_id,name,category,original_price,discount_percent,
+                                         expiry_date,quantity,created_at) VALUES(?,?,?,?,?,?,?,?)""",
+                    (sid, name, cat, price, disc, (today + timedelta(days=days)).isoformat(), qty, now),
+                )
+
+    # Nếu tất cả món của các cửa hàng mẫu (@demo.vn) đều đã qua hạn, làm mới lại ngày để demo luôn hoạt động
+    active_demo = db.execute(
+        """SELECT COUNT(*) FROM items i JOIN stores s ON s.id = i.store_id
+           WHERE s.email LIKE '%@demo.vn' AND i.expiry_date >= ?""",
+        (today.isoformat(),),
+    ).fetchone()[0]
+    if active_demo == 0:
+        demo_rows = db.execute(
+            """SELECT i.id, i.quantity FROM items i JOIN stores s ON s.id = i.store_id
+               WHERE s.email LIKE '%@demo.vn' ORDER BY i.id"""
+        ).fetchall()
+        offsets = [0, 1, 3, 2, 6, 1, 2, 5, 2, 2, 0, 1, 1, 2, 0, 4, 5]
+        default_qtys = [15, 10, 40, 20, 30, 12, 25, 18, 35, 20, 12, 14, 15, 10, 8, 22, 16]
+        for idx, (item_id, qty) in enumerate(demo_rows):
+            off = offsets[idx % len(offsets)]
+            new_qty = qty if qty > 0 else default_qtys[idx % len(default_qtys)]
+            db.execute(
+                "UPDATE items SET expiry_date=?, quantity=? WHERE id=?",
+                ((today + timedelta(days=off)).isoformat(), new_qty, item_id),
+            )
     db.commit()
     db.close()
 
@@ -184,7 +274,15 @@ def ngay(iso):
     return datetime.strptime(iso, "%Y-%m-%d").strftime("%d/%m/%Y")
 
 
-def days_left_label(d):
+def days_left_label(d, lang="vi"):
+    if lang == "en":
+        if d < 0:
+            return "Expired"
+        if d == 0:
+            return "Expires today"
+        if d == 1:
+            return "1 day left"
+        return f"{d} days left"
     if d < 0:
         return "Đã hết hạn"
     if d == 0:
@@ -194,15 +292,65 @@ def days_left_label(d):
     return f"Còn {d} ngày"
 
 
-def row_to_deal(row, lat=None, lng=None):
+def detect_image_mime(data):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def parse_uploaded_image(file_storage):
+    """Đọc & kiểm tra ảnh tải lên. Trả về (bytes_or_none, mime_or_none, error_msg_or_none)."""
+    if not file_storage or not file_storage.filename:
+        return None, None, None
+    data = file_storage.read(MAX_IMAGE_BYTES + 1)
+    if not data:
+        return None, None, None
+    if len(data) > MAX_IMAGE_BYTES:
+        return None, None, msg("Ảnh cửa hàng quá lớn (tối đa 3 MB).", "Store image is too large (max 3 MB).")
+    mime = detect_image_mime(data)
+    if mime is None:
+        return None, None, msg("Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc GIF.", "Only JPG, PNG, WEBP, or GIF images are supported.")
+    return data, mime, None
+
+
+@app.errorhandler(413)
+def too_large(_err):
+    flash(msg("Ảnh tải lên quá lớn (tối đa 3 MB).", "Uploaded image is too large (max 3 MB)."), "error")
+    return redirect(request.referrer or url_for("index"))
+
+
+@app.route("/stores/<int:store_id>/image")
+def store_image(store_id):
+    row = get_db().execute("SELECT image_blob, image_mime FROM stores WHERE id=?", (store_id,)).fetchone()
+    if not row or not row["image_blob"]:
+        abort(404)
+    resp = make_response(row["image_blob"])
+    resp.headers["Content-Type"] = row["image_mime"] or "image/jpeg"
+    resp.headers["Cache-Control"] = "public, max-age=300"
+    return resp
+
+
+def row_to_deal(row, lat=None, lng=None, lang=None):
+    if lang is None:
+        lang = get_lang()
     exp = datetime.strptime(row["expiry_date"], "%Y-%m-%d").date()
     left = (exp - date.today()).days
+    cat = row["category"]
+    has_img = bool(row["has_image"]) if "has_image" in row.keys() else False
     deal = {
         "id": row["id"],
         "name": row["name"],
-        "category": row["category"],
+        "category": cat,
+        "category_label": CATEGORIES_EN.get(cat, cat) if lang == "en" else cat,
         "store_id": row["store_id"],
         "store_name": row["store_name"],
+        "store_image": url_for("store_image", store_id=row["store_id"]) if has_img else None,
         "address": row["address"],
         "phone": row["phone"],
         "lat": row["lat"],
@@ -212,7 +360,7 @@ def row_to_deal(row, lat=None, lng=None):
         "sale_price": sale_price(row["original_price"], row["discount_percent"]),
         "expiry_date": row["expiry_date"],
         "days_left": left,
-        "days_label": days_left_label(left),
+        "days_label": days_left_label(left, lang),
         "quantity": row["quantity"],
     }
     if lat is not None and lng is not None:
@@ -224,7 +372,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*a, **kw):
         if not session.get("store_id"):
-            flash("Vui lòng đăng nhập cửa hàng.", "warn")
+            flash(msg("Vui lòng đăng nhập cửa hàng.", "Please sign in as a store first."), "warn")
             return redirect(url_for("store_login"))
         return view(*a, **kw)
     return wrapped
@@ -252,23 +400,25 @@ def api_deals():
     """
     lat, lng = parse_float("lat"), parse_float("lng")
     if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
-        return jsonify(error="Thiếu hoặc sai tọa độ (lat, lng)."), 400
+        return jsonify(error=msg("Thiếu hoặc sai tọa độ (lat, lng).", "Missing or invalid coordinates (lat, lng).")), 400
     try:
         radius = min(max(float(request.args.get("radius", 3)), 0.2), 50)
         days = min(max(int(request.args.get("days", MAX_DAYS_WINDOW)), 0), 30)
     except ValueError:
-        return jsonify(error="Tham số không hợp lệ."), 400
+        return jsonify(error=msg("Tham số không hợp lệ.", "Invalid parameters.")), 400
     category = request.args.get("category", "").strip()
     sort = request.args.get("sort", "distance")
 
     rows = get_db().execute(
-        """SELECT i.*, s.name AS store_name, s.address, s.phone, s.lat, s.lng
+        """SELECT i.*, s.name AS store_name, s.address, s.phone, s.lat, s.lng,
+                  (s.image_mime IS NOT NULL) AS has_image
            FROM items i JOIN stores s ON s.id = i.store_id
            WHERE i.quantity > 0 AND i.expiry_date >= ? AND i.expiry_date <= ?""",
         (date.today().isoformat(), (date.today() + timedelta(days=days)).isoformat()),
     ).fetchall()
 
-    deals = [row_to_deal(r, lat, lng) for r in rows]
+    lang = get_lang()
+    deals = [row_to_deal(r, lat, lng, lang=lang) for r in rows]
     deals = [d for d in deals if d["distance_km"] <= radius
              and (not category or d["category"] == category)]
     keys = {
@@ -286,7 +436,7 @@ def api_suggest():
     try:
         d = datetime.strptime(request.args.get("expiry", ""), "%Y-%m-%d").date()
     except ValueError:
-        return jsonify(error="Ngày không hợp lệ"), 400
+        return jsonify(error=msg("Ngày không hợp lệ", "Invalid date")), 400
     return jsonify(percent=suggest_discount((d - date.today()).days))
 
 
@@ -295,20 +445,24 @@ def generate_reservation_code():
     return "SS-" + "".join(secrets.choice(alphabet) for _ in range(6))
 
 
-def reservation_to_dict(row):
+def reservation_to_dict(row, lang=None):
+    if lang is None:
+        lang = get_lang()
+    cat = row["category"]
     return {
         "id": row["id"],
         "code": row["code"],
         "item_id": row["item_id"],
         "item_name": row["item_name"],
-        "category": row["category"],
+        "category": cat,
+        "category_label": CATEGORIES_EN.get(cat, cat) if lang == "en" else cat,
         "store_id": row["store_id"],
         "store_name": row["store_name"],
         "address": row["address"],
         "phone": row["phone"],
         "lat": row["lat"],
         "lng": row["lng"],
-        "buyer_name": row["buyer_name"] or "Khách hàng SaveShelf",
+        "buyer_name": row["buyer_name"] or msg("Khách hàng SaveShelf", "SaveShelf Shopper"),
         "buyer_phone": row["buyer_phone"] or "",
         "note": row["note"] or "",
         "quantity": row["quantity"],
@@ -328,11 +482,11 @@ def api_reserve_deal(item_id):
     try:
         qty = int(data.get("quantity", 1))
     except (TypeError, ValueError):
-        return jsonify(error="Số lượng đặt giữ không hợp lệ."), 400
+        return jsonify(error=msg("Số lượng đặt giữ không hợp lệ.", "Invalid reservation quantity.")), 400
     if qty < 1 or qty > 99:
-        return jsonify(error="Số lượng đặt giữ phải từ 1 đến 99."), 400
+        return jsonify(error=msg("Số lượng đặt giữ phải từ 1 đến 99.", "Quantity must be between 1 and 99.")), 400
 
-    buyer_name = str(data.get("buyer_name", "")).strip()[:80] or "Bạn thân SaveShelf"
+    buyer_name = str(data.get("buyer_name", "")).strip()[:80] or msg("Bạn thân SaveShelf", "SaveShelf Friend")
     buyer_phone = str(data.get("buyer_phone", "")).strip()[:25]
     note = str(data.get("note", "")).strip()[:200]
 
@@ -347,16 +501,19 @@ def api_reserve_deal(item_id):
         ).fetchone()
         if row is None:
             db.rollback()
-            return jsonify(error="Không tìm thấy ưu đãi này."), 404
+            return jsonify(error=msg("Không tìm thấy ưu đãi này.", "Deal not found.")), 404
         if row["expiry_date"] < date.today().isoformat():
             db.rollback()
-            return jsonify(error="Rất tiếc, sản phẩm này đã hết hạn sử dụng."), 400
+            return jsonify(error=msg("Rất tiếc, sản phẩm này đã hết hạn sử dụng.", "Sorry, this item has already expired.")), 400
         if row["quantity"] <= 0:
             db.rollback()
-            return jsonify(error="Rất tiếc, món này vừa có người đặt giữ hết rồi!"), 409
+            return jsonify(error=msg("Rất tiếc, món này vừa có người đặt giữ hết rồi!", "Sorry, this deal was just claimed!")), 409
         if qty > row["quantity"]:
             db.rollback()
-            return jsonify(error=f"Hiện chỉ còn {row['quantity']} phần tại cửa hàng."), 409
+            return jsonify(error=msg(
+                f"Hiện chỉ còn {row['quantity']} phần tại cửa hàng.",
+                f"Only {row['quantity']} left in stock at the store."
+            )), 409
 
         unit_price = sale_price(row["original_price"], row["discount_percent"])
         total_price = unit_price * qty
@@ -369,7 +526,7 @@ def api_reserve_deal(item_id):
         )
         if cur.rowcount != 1:
             db.rollback()
-            return jsonify(error="Số lượng vừa thay đổi, vui lòng thử lại."), 409
+            return jsonify(error=msg("Số lượng vừa thay đổi, vui lòng thử lại.", "Stock just changed, please try again.")), 409
 
         code = None
         for _ in range(5):
@@ -389,7 +546,7 @@ def api_reserve_deal(item_id):
                 continue
         if code is None:
             db.rollback()
-            return jsonify(error="Không thể tạo mã đặt giữ, vui lòng thử lại."), 500
+            return jsonify(error=msg("Không thể tạo mã đặt giữ, vui lòng thử lại.", "Could not create reservation code, please retry.")), 500
 
         remaining = row["quantity"] - qty
         db.commit()
@@ -397,13 +554,16 @@ def api_reserve_deal(item_id):
         db.rollback()
         raise
 
+    lang = get_lang()
+    cat = row["category"]
     return jsonify(
         reservation={
             "id": res_cur.lastrowid,
             "code": code,
             "item_id": item_id,
             "item_name": row["name"],
-            "category": row["category"],
+            "category": cat,
+            "category_label": CATEGORIES_EN.get(cat, cat) if lang == "en" else cat,
             "store_id": row["store_id"],
             "store_name": row["store_name"],
             "address": row["address"],
@@ -445,7 +605,8 @@ def api_reservations():
             ORDER BY r.id DESC""",
         codes,
     ).fetchall()
-    return jsonify(reservations=[reservation_to_dict(r) for r in rows])
+    lang = get_lang()
+    return jsonify(reservations=[reservation_to_dict(r, lang=lang) for r in rows])
 
 
 @app.route("/api/reservations/<code>/cancel", methods=["POST"])
@@ -458,10 +619,10 @@ def api_cancel_reservation(code):
         row = db.execute("SELECT * FROM reservations WHERE code = ?", (norm_code,)).fetchone()
         if row is None:
             db.rollback()
-            return jsonify(error="Không tìm thấy mã đặt giữ."), 404
+            return jsonify(error=msg("Không tìm thấy mã đặt giữ.", "Reservation code not found.")), 404
         if row["status"] != "reserved":
             db.rollback()
-            return jsonify(error="Đơn này đã được xử lý hoặc hủy trước đó."), 400
+            return jsonify(error=msg("Đơn này đã được xử lý hoặc hủy trước đó.", "This reservation was already processed or cancelled.")), 400
         db.execute("UPDATE reservations SET status = 'cancelled' WHERE id = ?", (row["id"],))
         db.execute("UPDATE items SET quantity = quantity + ? WHERE id = ?", (row["quantity"], row["item_id"]))
         db.commit()
@@ -483,22 +644,28 @@ def store_register():
             lat, lng = float(f.get("lat", "")), float(f.get("lng", ""))
         except ValueError:
             lat = lng = None
+        img_blob, img_mime, img_err = parse_uploaded_image(request.files.get("image"))
         if not (name and email and address and len(password) >= 6):
-            flash("Vui lòng điền đủ thông tin (mật khẩu tối thiểu 6 ký tự).", "error")
+            flash(msg("Vui lòng điền đủ thông tin (mật khẩu tối thiểu 6 ký tự).",
+                      "Please complete all required fields (password at least 6 characters)."), "error")
         elif lat is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
-            flash("Hãy chọn vị trí cửa hàng trên bản đồ.", "error")
+            flash(msg("Hãy chọn vị trí cửa hàng trên bản đồ.", "Please pin your store location on the map."), "error")
+        elif img_err:
+            flash(img_err, "error")
         else:
             try:
                 db = get_db()
                 cur = db.execute(
-                    "INSERT INTO stores(name,email,password_hash,address,phone,lat,lng) VALUES(?,?,?,?,?,?,?)",
-                    (name, email, generate_password_hash(password), address, phone, lat, lng))
+                    """INSERT INTO stores(name,email,password_hash,address,phone,lat,lng,image_blob,image_mime)
+                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (name, email, generate_password_hash(password), address, phone, lat, lng, img_blob, img_mime))
                 db.commit()
                 session["store_id"] = cur.lastrowid
-                flash("Đăng ký thành công! Hãy đăng sản phẩm cận date đầu tiên.", "ok")
+                flash(msg("Đăng ký thành công! Hãy đăng sản phẩm cận date đầu tiên.",
+                          "Registration successful! Add your first near-expiry product."), "ok")
                 return redirect(url_for("dashboard"))
             except sqlite3.IntegrityError:
-                flash("Email này đã được đăng ký.", "error")
+                flash(msg("Email này đã được đăng ký.", "This email is already registered."), "error")
     return render_template("register.html")
 
 
@@ -510,13 +677,16 @@ def store_login():
         if row and check_password_hash(row["password_hash"], request.form.get("password", "")):
             session["store_id"] = row["id"]
             return redirect(url_for("dashboard"))
-        flash("Email hoặc mật khẩu không đúng.", "error")
+        flash(msg("Email hoặc mật khẩu không đúng.", "Incorrect email or password."), "error")
     return render_template("login.html")
 
 
 @app.route("/cua-hang/dang-xuat")
 def store_logout():
+    lang = session.get("lang")
     session.clear()
+    if lang:
+        session["lang"] = lang
     return redirect(url_for("index"))
 
 
@@ -539,30 +709,35 @@ def dashboard():
             left = (expiry - date.today()).days
             percent = int(f.get("discount_percent") or suggest_discount(left))
         except ValueError:
-            flash("Dữ liệu không hợp lệ, vui lòng kiểm tra lại.", "error")
+            flash(msg("Dữ liệu không hợp lệ, vui lòng kiểm tra lại.", "Invalid input, please check again."), "error")
             return redirect(url_for("dashboard"))
         if not name or category not in CATEGORIES or price <= 0 or qty <= 0:
-            flash("Vui lòng nhập đủ tên, nhóm hàng, giá và số lượng hợp lệ.", "error")
+            flash(msg("Vui lòng nhập đủ tên, nhóm hàng, giá và số lượng hợp lệ.",
+                      "Please provide a valid name, category, price, and quantity."), "error")
         elif left < 0:
-            flash("Không thể đăng sản phẩm đã hết hạn.", "error")
+            flash(msg("Không thể đăng sản phẩm đã hết hạn.", "Cannot list an already expired product."), "error")
         elif left > MAX_DAYS_WINDOW:
-            flash(f"Chỉ đăng sản phẩm còn tối đa {MAX_DAYS_WINDOW} ngày hạn sử dụng.", "error")
+            flash(msg(f"Chỉ đăng sản phẩm còn tối đa {MAX_DAYS_WINDOW} ngày hạn sử dụng.",
+                      f"Only products within {MAX_DAYS_WINDOW} days of expiry can be listed."), "error")
         elif not (MIN_DISCOUNT <= percent <= 90):
-            flash(f"Mức giảm giá phải từ {MIN_DISCOUNT}% đến 90%.", "error")
+            flash(msg(f"Mức giảm giá phải từ {MIN_DISCOUNT}% đến 90%.",
+                      f"Discount must be between {MIN_DISCOUNT}% and 90%."), "error")
         else:
             db.execute("""INSERT INTO items(store_id,name,category,original_price,discount_percent,
                           expiry_date,quantity,created_at) VALUES(?,?,?,?,?,?,?,?)""",
                        (store["id"], name, category, price, percent, expiry.isoformat(), qty,
                         datetime.now().isoformat(timespec="seconds")))
             db.commit()
-            flash(f"Đã đăng “{name}” giảm {percent}%. Người mua quanh đây sẽ nhận thông báo.", "ok")
+            flash(msg(f"Đã đăng “{name}” giảm {percent}%. Người mua quanh đây sẽ nhận thông báo.",
+                      f"Listed “{name}” at {percent}% off. Nearby shoppers will be notified."), "ok")
         return redirect(url_for("dashboard"))
 
+    lang = get_lang()
     rows = db.execute(
         """SELECT i.*, s.name AS store_name, s.address, s.phone, s.lat, s.lng
            FROM items i JOIN stores s ON s.id = i.store_id
            WHERE i.store_id=? ORDER BY i.expiry_date""", (store["id"],)).fetchall()
-    items = [row_to_deal(r) for r in rows]
+    items = [row_to_deal(r, lang=lang) for r in rows]
     res_rows = db.execute(
         """SELECT r.*, i.name AS item_name, i.category, i.expiry_date,
                   s.name AS store_name, s.address, s.phone, s.lat, s.lng
@@ -572,12 +747,39 @@ def dashboard():
            WHERE r.store_id=? ORDER BY r.id DESC LIMIT 30""",
         (store["id"],),
     ).fetchall()
-    reservations = [reservation_to_dict(r) for r in res_rows]
+    reservations = [reservation_to_dict(r, lang=lang) for r in res_rows]
     return render_template("dashboard.html", store=store, items=items, reservations=reservations,
                            categories=CATEGORIES,
+                           is_demo=store["email"].endswith("@demo.vn"),
+                           has_image=bool(store["image_mime"]),
                            max_days=MAX_DAYS_WINDOW, min_discount=MIN_DISCOUNT,
                            today=date.today().isoformat(),
                            max_date=(date.today() + timedelta(days=MAX_DAYS_WINDOW)).isoformat())
+
+
+@app.route("/cua-hang/anh", methods=["POST"])
+@login_required
+def store_update_image():
+    db = get_db()
+    store = db.execute("SELECT id, email FROM stores WHERE id=?", (session["store_id"],)).fetchone()
+    if store is None or store["email"].endswith("@demo.vn"):
+        flash(msg("Tài khoản mẫu không hỗ trợ đổi ảnh.", "Demo stores cannot change store images."), "warn")
+        return redirect(url_for("dashboard"))
+    if request.form.get("action") == "remove":
+        db.execute("UPDATE stores SET image_blob=NULL, image_mime=NULL WHERE id=?", (store["id"],))
+        db.commit()
+        flash(msg("Đã gỡ ảnh cửa hàng.", "Store picture removed."), "ok")
+        return redirect(url_for("dashboard"))
+    img_blob, img_mime, img_err = parse_uploaded_image(request.files.get("image"))
+    if img_err:
+        flash(img_err, "error")
+    elif not img_blob:
+        flash(msg("Vui lòng chọn một file ảnh trước khi lưu.", "Please select an image file first."), "warn")
+    else:
+        db.execute("UPDATE stores SET image_blob=?, image_mime=? WHERE id=?", (img_blob, img_mime, store["id"]))
+        db.commit()
+        flash(msg("Đã cập nhật ảnh cửa hàng!", "Store picture updated!"), "ok")
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/cua-hang/dat-giu/<int:res_id>/cap-nhat", methods=["POST"])
@@ -587,15 +789,16 @@ def reservation_update(res_id):
     action = request.form.get("action")
     row = db.execute("SELECT * FROM reservations WHERE id=? AND store_id=?", (res_id, session["store_id"])).fetchone()
     if row is None:
-        flash("Không tìm thấy đơn đặt giữ.", "error")
+        flash(msg("Không tìm thấy đơn đặt giữ.", "Reservation not found."), "error")
         return redirect(url_for("dashboard"))
     if action == "complete" and row["status"] == "reserved":
         db.execute("UPDATE reservations SET status='completed' WHERE id=?", (res_id,))
-        flash(f"Đã xác nhận khách nhận đơn {row['code']}!", "ok")
+        flash(msg(f"Đã xác nhận khách nhận đơn {row['code']}!", f"Marked order {row['code']} as picked up!"), "ok")
     elif action == "cancel" and row["status"] == "reserved":
         db.execute("UPDATE reservations SET status='cancelled' WHERE id=?", (res_id,))
         db.execute("UPDATE items SET quantity = quantity + ? WHERE id=?", (row["quantity"], row["item_id"]))
-        flash(f"Đã hủy đơn {row['code']} và hoàn lại {row['quantity']} phần lên kệ.", "ok")
+        flash(msg(f"Đã hủy đơn {row['code']} và hoàn lại {row['quantity']} phần lên kệ.",
+                  f"Cancelled order {row['code']} and restored {row['quantity']} to stock."), "ok")
     db.commit()
     return redirect(url_for("dashboard"))
 
@@ -607,10 +810,10 @@ def item_update(item_id):
     action = request.form.get("action")
     if action == "soldout":
         db.execute("UPDATE items SET quantity=0 WHERE id=? AND store_id=?", (item_id, session["store_id"]))
-        flash("Đã đánh dấu hết hàng.", "ok")
+        flash(msg("Đã đánh dấu hết hàng.", "Marked as sold out."), "ok")
     elif action == "delete":
         db.execute("DELETE FROM items WHERE id=? AND store_id=?", (item_id, session["store_id"]))
-        flash("Đã xóa sản phẩm.", "ok")
+        flash(msg("Đã xóa sản phẩm.", "Product deleted."), "ok")
     db.commit()
     return redirect(url_for("dashboard"))
 
