@@ -4,6 +4,7 @@ Chạy:  python app.py   ->  http://127.0.0.1:5000
 """
 import math
 import os
+import secrets
 import sqlite3
 from datetime import date, datetime, timedelta
 from functools import wraps
@@ -27,8 +28,9 @@ MIN_DISCOUNT = 10            # cửa hàng phải giảm tối thiểu 10%
 # ----------------------------------------------------------------- Database
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
+        g.db = sqlite3.connect(DB_PATH, timeout=10.0)
         g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
 
 
@@ -61,20 +63,58 @@ CREATE TABLE IF NOT EXISTS items (
     quantity INTEGER NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reservations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    buyer_name TEXT,
+    buyer_phone TEXT,
+    note TEXT,
+    quantity INTEGER NOT NULL,
+    unit_price INTEGER NOT NULL,
+    total_price INTEGER NOT NULL,
+    saved_amount INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'reserved',
+    created_at TEXT NOT NULL
+);
 """
 
 
 def init_db():
     db = sqlite3.connect(DB_PATH)
+    db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
     db.commit()
     db.close()
 
 
 def seed_demo():
-    """Dữ liệu mẫu quanh Quận 1, TP.HCM (chỉ chạy khi DB trống)."""
+    """Dữ liệu mẫu quanh Quận 1, TP.HCM (chỉ chạy khi DB trống hoặc khi toàn bộ món mẫu đã hết hạn)."""
     db = sqlite3.connect(DB_PATH)
+    today = date.today()
     if db.execute("SELECT COUNT(*) FROM stores").fetchone()[0]:
+        # Nếu tất cả món của các cửa hàng mẫu (@demo.vn) đều đã qua hạn, làm mới lại ngày để demo luôn hoạt động
+        active_demo = db.execute(
+            """SELECT COUNT(*) FROM items i JOIN stores s ON s.id = i.store_id
+               WHERE s.email LIKE '%@demo.vn' AND i.expiry_date >= ?""",
+            (today.isoformat(),),
+        ).fetchone()[0]
+        if active_demo == 0:
+            demo_rows = db.execute(
+                """SELECT i.id, i.quantity FROM items i JOIN stores s ON s.id = i.store_id
+                   WHERE s.email LIKE '%@demo.vn' ORDER BY i.id"""
+            ).fetchall()
+            offsets = [0, 1, 3, 2, 6, 1, 2, 5, 2]
+            default_qtys = [15, 10, 40, 20, 30, 12, 25, 18, 35]
+            for idx, (item_id, qty) in enumerate(demo_rows):
+                off = offsets[idx % len(offsets)]
+                new_qty = qty if qty > 0 else default_qtys[idx % len(default_qtys)]
+                db.execute(
+                    "UPDATE items SET expiry_date=?, quantity=? WHERE id=?",
+                    ((today + timedelta(days=off)).isoformat(), new_qty, item_id),
+                )
+            db.commit()
         db.close()
         return
     pw = generate_password_hash("123456")
@@ -250,6 +290,187 @@ def api_suggest():
     return jsonify(percent=suggest_discount((d - date.today()).days))
 
 
+def generate_reservation_code():
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "SS-" + "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+def reservation_to_dict(row):
+    return {
+        "id": row["id"],
+        "code": row["code"],
+        "item_id": row["item_id"],
+        "item_name": row["item_name"],
+        "category": row["category"],
+        "store_id": row["store_id"],
+        "store_name": row["store_name"],
+        "address": row["address"],
+        "phone": row["phone"],
+        "lat": row["lat"],
+        "lng": row["lng"],
+        "buyer_name": row["buyer_name"] or "Khách hàng SaveShelf",
+        "buyer_phone": row["buyer_phone"] or "",
+        "note": row["note"] or "",
+        "quantity": row["quantity"],
+        "unit_price": row["unit_price"],
+        "total_price": row["total_price"],
+        "saved_amount": row["saved_amount"],
+        "expiry_date": row["expiry_date"],
+        "status": row["status"],
+        "created_at": row["created_at"],
+    }
+
+
+@app.route("/api/deals/<int:item_id>/reserve", methods=["POST"])
+def api_reserve_deal(item_id):
+    """Đặt giữ (mô phỏng mua) một ưu đãi cận date."""
+    data = request.get_json(silent=True) or {}
+    try:
+        qty = int(data.get("quantity", 1))
+    except (TypeError, ValueError):
+        return jsonify(error="Số lượng đặt giữ không hợp lệ."), 400
+    if qty < 1 or qty > 99:
+        return jsonify(error="Số lượng đặt giữ phải từ 1 đến 99."), 400
+
+    buyer_name = str(data.get("buyer_name", "")).strip()[:80] or "Bạn thân SaveShelf"
+    buyer_phone = str(data.get("buyer_phone", "")).strip()[:25]
+    note = str(data.get("note", "")).strip()[:200]
+
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT i.*, s.name AS store_name, s.address, s.phone, s.lat, s.lng
+               FROM items i JOIN stores s ON s.id = i.store_id
+               WHERE i.id = ?""",
+            (item_id,),
+        ).fetchone()
+        if row is None:
+            db.rollback()
+            return jsonify(error="Không tìm thấy ưu đãi này."), 404
+        if row["expiry_date"] < date.today().isoformat():
+            db.rollback()
+            return jsonify(error="Rất tiếc, sản phẩm này đã hết hạn sử dụng."), 400
+        if row["quantity"] <= 0:
+            db.rollback()
+            return jsonify(error="Rất tiếc, món này vừa có người đặt giữ hết rồi!"), 409
+        if qty > row["quantity"]:
+            db.rollback()
+            return jsonify(error=f"Hiện chỉ còn {row['quantity']} phần tại cửa hàng."), 409
+
+        unit_price = sale_price(row["original_price"], row["discount_percent"])
+        total_price = unit_price * qty
+        saved_amount = max(0, (row["original_price"] - unit_price) * qty)
+        now = datetime.now().isoformat(timespec="seconds")
+
+        cur = db.execute(
+            "UPDATE items SET quantity = quantity - ? WHERE id = ? AND quantity >= ?",
+            (qty, item_id, qty),
+        )
+        if cur.rowcount != 1:
+            db.rollback()
+            return jsonify(error="Số lượng vừa thay đổi, vui lòng thử lại."), 409
+
+        code = None
+        for _ in range(5):
+            candidate = generate_reservation_code()
+            try:
+                res_cur = db.execute(
+                    """INSERT INTO reservations
+                       (code, item_id, store_id, buyer_name, buyer_phone, note,
+                        quantity, unit_price, total_price, saved_amount, status, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved', ?)""",
+                    (candidate, item_id, row["store_id"], buyer_name, buyer_phone, note,
+                     qty, unit_price, total_price, saved_amount, now),
+                )
+                code = candidate
+                break
+            except sqlite3.IntegrityError:
+                continue
+        if code is None:
+            db.rollback()
+            return jsonify(error="Không thể tạo mã đặt giữ, vui lòng thử lại."), 500
+
+        remaining = row["quantity"] - qty
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return jsonify(
+        reservation={
+            "id": res_cur.lastrowid,
+            "code": code,
+            "item_id": item_id,
+            "item_name": row["name"],
+            "category": row["category"],
+            "store_id": row["store_id"],
+            "store_name": row["store_name"],
+            "address": row["address"],
+            "phone": row["phone"],
+            "lat": row["lat"],
+            "lng": row["lng"],
+            "buyer_name": buyer_name,
+            "buyer_phone": buyer_phone,
+            "note": note,
+            "quantity": qty,
+            "unit_price": unit_price,
+            "original_price": row["original_price"],
+            "discount_percent": row["discount_percent"],
+            "total_price": total_price,
+            "saved_amount": saved_amount,
+            "expiry_date": row["expiry_date"],
+            "remaining_quantity": remaining,
+            "status": "reserved",
+            "created_at": now,
+        }
+    ), 201
+
+
+@app.route("/api/reservations")
+def api_reservations():
+    """Tra cứu trạng thái các mã đặt giữ của người mua."""
+    raw = request.args.get("codes", "")
+    codes = [c.strip().upper() for c in raw.split(",") if c.strip()][:50]
+    if not codes:
+        return jsonify(reservations=[])
+    placeholders = ",".join("?" for _ in codes)
+    rows = get_db().execute(
+        f"""SELECT r.*, i.name AS item_name, i.category, i.expiry_date,
+                   s.name AS store_name, s.address, s.phone, s.lat, s.lng
+            FROM reservations r
+            JOIN items i ON i.id = r.item_id
+            JOIN stores s ON s.id = r.store_id
+            WHERE r.code IN ({placeholders})
+            ORDER BY r.id DESC""",
+        codes,
+    ).fetchall()
+    return jsonify(reservations=[reservation_to_dict(r) for r in rows])
+
+
+@app.route("/api/reservations/<code>/cancel", methods=["POST"])
+def api_cancel_reservation(code):
+    """Hủy đơn đặt giữ (hoàn lại số lượng vào kệ)."""
+    norm_code = code.strip().upper()
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM reservations WHERE code = ?", (norm_code,)).fetchone()
+        if row is None:
+            db.rollback()
+            return jsonify(error="Không tìm thấy mã đặt giữ."), 404
+        if row["status"] != "reserved":
+            db.rollback()
+            return jsonify(error="Đơn này đã được xử lý hoặc hủy trước đó."), 400
+        db.execute("UPDATE reservations SET status = 'cancelled' WHERE id = ?", (row["id"],))
+        db.execute("UPDATE items SET quantity = quantity + ? WHERE id = ?", (row["quantity"], row["item_id"]))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify(ok=True, code=norm_code, status="cancelled")
+
+
 # ------------------------------------------------------------- Store views
 @app.route("/cua-hang/dang-ky", methods=["GET", "POST"])
 def store_register():
@@ -342,10 +563,41 @@ def dashboard():
            FROM items i JOIN stores s ON s.id = i.store_id
            WHERE i.store_id=? ORDER BY i.expiry_date""", (store["id"],)).fetchall()
     items = [row_to_deal(r) for r in rows]
-    return render_template("dashboard.html", store=store, items=items, categories=CATEGORIES,
+    res_rows = db.execute(
+        """SELECT r.*, i.name AS item_name, i.category, i.expiry_date,
+                  s.name AS store_name, s.address, s.phone, s.lat, s.lng
+           FROM reservations r
+           JOIN items i ON i.id = r.item_id
+           JOIN stores s ON s.id = r.store_id
+           WHERE r.store_id=? ORDER BY r.id DESC LIMIT 30""",
+        (store["id"],),
+    ).fetchall()
+    reservations = [reservation_to_dict(r) for r in res_rows]
+    return render_template("dashboard.html", store=store, items=items, reservations=reservations,
+                           categories=CATEGORIES,
                            max_days=MAX_DAYS_WINDOW, min_discount=MIN_DISCOUNT,
                            today=date.today().isoformat(),
                            max_date=(date.today() + timedelta(days=MAX_DAYS_WINDOW)).isoformat())
+
+
+@app.route("/cua-hang/dat-giu/<int:res_id>/cap-nhat", methods=["POST"])
+@login_required
+def reservation_update(res_id):
+    db = get_db()
+    action = request.form.get("action")
+    row = db.execute("SELECT * FROM reservations WHERE id=? AND store_id=?", (res_id, session["store_id"])).fetchone()
+    if row is None:
+        flash("Không tìm thấy đơn đặt giữ.", "error")
+        return redirect(url_for("dashboard"))
+    if action == "complete" and row["status"] == "reserved":
+        db.execute("UPDATE reservations SET status='completed' WHERE id=?", (res_id,))
+        flash(f"Đã xác nhận khách nhận đơn {row['code']}!", "ok")
+    elif action == "cancel" and row["status"] == "reserved":
+        db.execute("UPDATE reservations SET status='cancelled' WHERE id=?", (res_id,))
+        db.execute("UPDATE items SET quantity = quantity + ? WHERE id=?", (row["quantity"], row["item_id"]))
+        flash(f"Đã hủy đơn {row['code']} và hoàn lại {row['quantity']} phần lên kệ.", "ok")
+    db.commit()
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/cua-hang/san-pham/<int:item_id>/cap-nhat", methods=["POST"])

@@ -1,20 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Đăng ký cửa hàng – SaveShelf{% endblock %}
 {% block content %}
-<div class="card" style="max-width:640px;margin:20px auto">
-  <h2 style="margin-top:0">Đăng ký cửa hàng</h2>
+<div class="card" style="max-width:660px;margin:20px auto;padding:24px">
+  <h2 style="margin:0 0 4px">🌿 Đăng ký cửa hàng cùng SaveShelf</h2>
+  <p class="muted" style="margin:0 0 14px">Chỉ mất 1 phút để bắt đầu chia sẻ các món ngon cận date và giảm thất thoát hàng hóa.</p>
   <form method="post">
-    <label for="name">Tên cửa hàng</label><input id="name" name="name" required>
-    <label for="email">Email</label><input id="email" name="email" type="email" required>
-    <label for="password">Mật khẩu (tối thiểu 6 ký tự)</label><input id="password" name="password" type="password" minlength="6" required>
-    <label for="address">Địa chỉ</label><input id="address" name="address" required>
-    <label for="phone">Số điện thoại</label><input id="phone" name="phone" inputmode="tel">
+    <label for="name">Tên cửa hàng</label>
+    <input id="name" name="name" placeholder="Ví dụ: Tiệm Bánh Hoa Sữa" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" placeholder="cuahang@example.com" required>
+    <label for="password">Mật khẩu (tối thiểu 6 ký tự)</label>
+    <input id="password" name="password" type="password" minlength="6" placeholder="Tạo mật khẩu an toàn" required>
+    <label for="address">Địa chỉ</label>
+    <input id="address" name="address" placeholder="Số nhà, đường, quận/huyện" required>
+    <label for="phone">Số điện thoại liên hệ</label>
+    <input id="phone" name="phone" inputmode="tel" placeholder="090xxxxxxx">
     <label>Vị trí cửa hàng (bấm lên bản đồ để đặt ghim)</label>
-    <div id="map" style="height:280px;border-radius:12px;border:1px solid var(--bd)"></div>
+    <div id="map" style="height:280px;border-radius:14px;border:1px solid var(--bd)"></div>
     <input type="hidden" name="lat" id="lat"><input type="hidden" name="lng" id="lng">
     <p><button type="button" class="btn sec sm" id="btn-here">📍 Dùng vị trí hiện tại</button></p>
-    <p><button class="btn" style="width:100%">Tạo tài khoản</button></p>
+    <p><button class="btn" style="width:100%">Tạo tài khoản cửa hàng</button></p>
   </form>
+  <p class="muted" style="text-align:center;margin-bottom:0">Đã có tài khoản? <a href="{{ url_for('store_login') }}">Đăng nhập tại đây</a></p>
 </div>
 {% endblock %}
 {% block scripts %}

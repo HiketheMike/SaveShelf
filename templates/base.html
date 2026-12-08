@@ -4,52 +4,189 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}SaveShelf – Săn thực phẩm cận date giá hời{% endblock %}</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--g:#1f7a4d;--g2:#e8f5ee;--o:#f26b21;--ink:#1d2a24;--mut:#667a70;--bd:#dbe6df;--bg:#f7faf8;--r:14px}
+:root{
+  --g:#236c33;
+  --g-mid:#318a43;
+  --g2:#e9f5eb;
+  --o:#e97724;
+  --o2:#fff3e8;
+  --ink:#1e2d23;
+  --mut:#5f7265;
+  --bd:#dce7de;
+  --bg:#fbf9f4;
+  --card:#ffffff;
+  --r:18px;
+  --shadow:0 4px 18px rgba(35,108,51,.06);
+  --shadow-lg:0 14px 36px rgba(30,45,35,.14);
+}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+html,body{min-height:100%}
+body{
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
 a{color:var(--g)}
-header{background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:1000}
-.bar{max-width:1100px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.logo{font-weight:800;font-size:1.35rem;color:var(--g);text-decoration:none;letter-spacing:-.02em}
-.logo span{color:var(--o)}
-nav{margin-left:auto;display:flex;gap:14px;font-size:.95rem}
-nav a{text-decoration:none;color:var(--ink)}
-nav a:hover{color:var(--g)}
-main{max-width:1100px;margin:auto;padding:20px 16px 60px}
-.btn{display:inline-block;background:var(--g);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
-.btn:hover{filter:brightness(1.08)}
+header{
+  background:rgba(255,255,255,.94);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--bd);
+  position:sticky;
+  top:0;
+  z-index:1000;
+}
+.bar{max-width:1120px;margin:auto;padding:10px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{display:inline-flex;align-items:center;text-decoration:none;flex-shrink:0}
+.logo-img{height:48px;width:auto;display:block;transition:transform .18s ease}
+.logo:hover .logo-img{transform:scale(1.03)}
+nav{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.94rem;font-weight:500}
+nav a, nav .nav-btn{
+  text-decoration:none;
+  color:var(--ink);
+  padding:7px 13px;
+  border-radius:99px;
+  transition:background .15s ease,color .15s ease;
+  border:0;
+  background:transparent;
+  font:inherit;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+nav a:hover, nav .nav-btn:hover{background:var(--g2);color:var(--g)}
+nav .nav-btn.accent{background:var(--o2);color:#b84f08;font-weight:600}
+nav .nav-btn.accent:hover{background:#ffe5cf}
+.pill-count{
+  background:var(--o);
+  color:#fff;
+  font-size:.75rem;
+  font-weight:700;
+  padding:1px 7px;
+  border-radius:99px;
+  min-width:20px;
+  text-align:center;
+}
+main{max-width:1120px;width:100%;margin:0 auto;padding:22px 18px 56px;flex:1}
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  background:var(--g);
+  color:#fff;
+  border:0;
+  border-radius:12px;
+  padding:10px 18px;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+  text-decoration:none;
+  transition:transform .12s ease,filter .15s ease,background .15s ease;
+}
+.btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
 .btn.sec{background:var(--g2);color:var(--g)}
+.btn.sec:hover{background:#d9eedc;filter:none}
+.btn.warm{background:var(--o);color:#fff}
 .btn.warn{background:#fdeceb;color:#b3261e}
-.btn.sm{padding:6px 10px;font-size:.85rem}
-.card{background:#fff;border:1px solid var(--bd);border-radius:var(--r);padding:16px}
-label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
-input,select{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:#fff}
-input:focus,select:focus{outline:2px solid var(--g);border-color:var(--g)}
-.flash{padding:10px 14px;border-radius:10px;margin-bottom:12px}
-.flash.ok{background:var(--g2);color:#14532d}.flash.error{background:#fdeceb;color:#8a1c14}.flash.warn{background:#fff4e0;color:#7a4b00}
+.btn.warn:hover{background:#fbd8d5;filter:none}
+.btn.sm{padding:6px 12px;font-size:.85rem;border-radius:10px}
+.card{
+  background:var(--card);
+  border:1px solid var(--bd);
+  border-radius:var(--r);
+  padding:18px;
+  box-shadow:var(--shadow);
+}
+label{display:block;font-weight:600;font-size:.88rem;margin:12px 0 5px;color:var(--ink)}
+input,select,textarea{
+  width:100%;
+  padding:10px 13px;
+  border:1px solid var(--bd);
+  border-radius:12px;
+  font:inherit;
+  background:#fff;
+  color:var(--ink);
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;
+  border-color:var(--g);
+  box-shadow:0 0 0 3px rgba(35,108,51,.14);
+}
+.flash{
+  padding:12px 16px;
+  border-radius:14px;
+  margin-bottom:14px;
+  font-weight:500;
+  border:1px solid transparent;
+}
+.flash.ok{background:var(--g2);color:#14532d;border-color:#c6e6cc}
+.flash.error{background:#fdeceb;color:#8a1c14;border-color:#f6cbc7}
+.flash.warn{background:#fff4e0;color:#7a4b00;border-color:#f3dca8}
 .muted{color:var(--mut);font-size:.9rem}
-.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.78rem;font-weight:700}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700}
 .badge.off{background:var(--o);color:#fff}
 .badge.urgent{background:#fdeceb;color:#b3261e}
 .badge.ok{background:var(--g2);color:var(--g)}
-.toast-wrap{position:fixed;right:16px;bottom:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;max-width:340px}
-.toast{background:var(--ink);color:#fff;padding:12px 14px;border-radius:12px;box-shadow:0 6px 24px #0003;cursor:pointer;font-size:.92rem}
-@media (max-width:600px){nav{margin-left:0;width:100%}}
+.badge.cat{background:#f2f5f2;color:var(--ink);font-weight:600}
+.toast-wrap{position:fixed;right:16px;bottom:16px;z-index:2200;display:flex;flex-direction:column;gap:8px;max-width:350px}
+.toast{
+  background:var(--ink);
+  color:#fff;
+  padding:13px 16px;
+  border-radius:14px;
+  box-shadow:var(--shadow-lg);
+  cursor:pointer;
+  font-size:.92rem;
+  animation:popIn .2s ease;
+}
+@keyframes popIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.site-footer{
+  border-top:1px solid var(--bd);
+  background:#fff;
+  margin-top:auto;
+}
+.footer-inner{
+  justify-content:space-between;
+  padding-top:16px;
+  padding-bottom:16px;
+  font-size:.88rem;
+}
+@media (max-width:640px){
+  .logo-img{height:40px}
+  nav{margin-left:0;width:100%;justify-content:flex-start}
+  .footer-inner{flex-direction:column;align-items:flex-start;gap:4px}
+}
 </style>
 {% block head %}{% endblock %}
 </head>
 <body>
 <header><div class="bar">
-  <a class="logo" href="{{ url_for('index') }}">Save<span>Shelf</span></a>
+  <a class="logo" href="{{ url_for('index') }}" aria-label="SaveShelf">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="SaveShelf" class="logo-img">
+  </a>
   <nav>
-    <a href="{{ url_for('index') }}">Tìm ưu đãi</a>
+    <a href="{{ url_for('index') }}">🍃 Tìm ưu đãi</a>
+    {% block nav_extra %}{% endblock %}
     {% if session.store_id %}
-      <a href="{{ url_for('dashboard') }}">Cửa hàng của tôi</a>
+      <a href="{{ url_for('dashboard') }}">🏪 Cửa hàng của tôi</a>
       <a href="{{ url_for('store_logout') }}">Đăng xuất</a>
     {% else %}
-      <a href="{{ url_for('store_login') }}">Dành cho cửa hàng</a>
+      <a href="{{ url_for('store_login') }}">🏪 Dành cho cửa hàng</a>
     {% endif %}
   </nav>
 </div></header>
@@ -59,6 +196,12 @@ input:focus,select:focus{outline:2px solid var(--g);border-color:var(--g)}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<footer class="site-footer">
+  <div class="bar footer-inner">
+    <span>🌱 <b>SaveShelf</b> – Cùng cửa hàng địa phương giảm lãng phí thực phẩm mỗi ngày</span>
+    <span class="muted">Tiết kiệm hơn · Xanh hơn · Thân thiện hơn</span>
+  </div>
+</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 {% block scripts %}{% endblock %}
 </body>

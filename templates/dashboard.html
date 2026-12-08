@@ -3,8 +3,9 @@
 {% block head %}
 <style>
 .grid{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
-table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.stack{display:flex;flex-direction:column;gap:16px}
+table{width:100%;border-collapse:collapse;font-size:.91rem}
+th,td{text-align:left;padding:10px 6px;border-bottom:1px solid var(--bd);vertical-align:middle}
 th{color:var(--mut);font-weight:600;font-size:.8rem}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .scroll{overflow-x:auto}
@@ -13,13 +14,16 @@ form.inline{display:inline}
 </style>
 {% endblock %}
 {% block content %}
-<h2 style="margin-top:0">{{ store.name }}</h2>
-<p class="muted">{{ store.address }}</p>
+<div style="margin-bottom:16px">
+  <h2 style="margin:0 0 4px">🏪 {{ store.name }}</h2>
+  <p class="muted" style="margin:0">{{ store.address }}{% if store.phone %} · ☎ {{ store.phone }}{% endif %}</p>
+</div>
 <div class="grid">
   <div class="card">
-    <h3 style="margin-top:0">Đăng sản phẩm cận date</h3>
+    <h3 style="margin-top:0">✨ Đăng sản phẩm cận date</h3>
     <form method="post">
-      <label for="name">Tên sản phẩm</label><input id="name" name="name" required>
+      <label for="name">Tên sản phẩm</label>
+      <input id="name" name="name" placeholder="Ví dụ: Bánh mì bơ tỏi" required>
       <label for="category">Nhóm hàng</label>
       <select id="category" name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
       <div class="row2">
@@ -31,36 +35,72 @@ form.inline{display:inline}
       <label for="discount_percent">Giảm giá (%) <span class="muted" id="hint"></span></label>
       <input id="discount_percent" name="discount_percent" type="number" min="{{ min_discount }}" max="90" placeholder="Để trống để dùng mức gợi ý">
       <p class="muted" id="preview"></p>
-      <button class="btn" style="width:100%">Đăng &amp; thông báo người mua</button>
+      <button class="btn" style="width:100%">🌿 Đăng &amp; thông báo người mua</button>
     </form>
   </div>
 
-  <div class="card scroll">
-    <h3 style="margin-top:0">Sản phẩm đang đăng ({{ items|length }})</h3>
-    {% if items %}
-    <table>
-      <tr><th>Sản phẩm</th><th>Giá bán</th><th>HSD</th><th>SL</th><th></th></tr>
-      {% for i in items %}
-      <tr>
-        <td><b>{{ i.name }}</b><br><span class="muted">{{ i.category }}</span></td>
-        <td><b>{{ i.sale_price|vnd }}</b> <span class="badge off">-{{ i.discount_percent }}%</span><br><s class="muted">{{ i.original_price|vnd }}</s></td>
-        <td>{{ i.expiry_date|ngay }}<br>
-          {% if i.days_left < 0 %}<span class="badge urgent">Đã hết hạn</span>
-          {% elif i.days_left <= 1 %}<span class="badge urgent">{{ i.days_label }}</span>
-          {% else %}<span class="badge ok">{{ i.days_label }}</span>{% endif %}</td>
-        <td>{% if i.quantity == 0 %}<span class="muted">Hết</span>{% else %}{{ i.quantity }}{% endif %}</td>
-        <td>
-          {% if i.quantity > 0 %}
-          <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}">
-            <input type="hidden" name="action" value="soldout"><button class="btn sec sm">Hết hàng</button></form>
-          {% endif %}
-          <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}" onsubmit="return confirm('Xóa sản phẩm này?')">
-            <input type="hidden" name="action" value="delete"><button class="btn warn sm">Xóa</button></form>
-        </td>
-      </tr>
-      {% endfor %}
-    </table>
-    {% else %}<p class="muted">Chưa có sản phẩm nào. Hãy đăng món đầu tiên!</p>{% endif %}
+  <div class="stack">
+    <div class="card scroll">
+      <h3 style="margin-top:0">📦 Sản phẩm đang đăng ({{ items|length }})</h3>
+      {% if items %}
+      <table>
+        <tr><th>Sản phẩm</th><th>Giá bán</th><th>HSD</th><th>SL</th><th></th></tr>
+        {% for i in items %}
+        <tr>
+          <td><b>{{ i.name }}</b><br><span class="muted">{{ i.category }}</span></td>
+          <td><b>{{ i.sale_price|vnd }}</b> <span class="badge off">-{{ i.discount_percent }}%</span><br><s class="muted">{{ i.original_price|vnd }}</s></td>
+          <td>{{ i.expiry_date|ngay }}<br>
+            {% if i.days_left < 0 %}<span class="badge urgent">Đã hết hạn</span>
+            {% elif i.days_left <= 1 %}<span class="badge urgent">{{ i.days_label }}</span>
+            {% else %}<span class="badge ok">{{ i.days_label }}</span>{% endif %}</td>
+          <td>{% if i.quantity == 0 %}<span class="muted">Hết</span>{% else %}{{ i.quantity }}{% endif %}</td>
+          <td style="white-space:nowrap">
+            {% if i.quantity > 0 %}
+            <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}">
+              <input type="hidden" name="action" value="soldout"><button class="btn sec sm">Hết hàng</button></form>
+            {% endif %}
+            <form class="inline" method="post" action="{{ url_for('item_update', item_id=i.id) }}" onsubmit="return confirm('Xóa sản phẩm này?')">
+              <input type="hidden" name="action" value="delete"><button class="btn warn sm">Xóa</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="muted">Chưa có sản phẩm nào. Hãy đăng món đầu tiên!</p>{% endif %}
+    </div>
+
+    <div class="card scroll">
+      <h3 style="margin-top:0">🛍️ Đơn khách đã đặt giữ ({{ reservations|length }})</h3>
+      {% if reservations %}
+      <table>
+        <tr><th>Mã đơn</th><th>Sản phẩm</th><th>Khách hàng</th><th>Tổng thu</th><th>Trạng thái</th><th></th></tr>
+        {% for r in reservations %}
+        <tr>
+          <td><b style="color:var(--o)">{{ r.code }}</b></td>
+          <td><b>{{ r.item_name }}</b> × {{ r.quantity }}</td>
+          <td>
+            {{ r.buyer_name }}
+            {% if r.buyer_phone %}<br><span class="muted">☎ {{ r.buyer_phone }}</span>{% endif %}
+            {% if r.note %}<br><span class="muted">“{{ r.note }}”</span>{% endif %}
+          </td>
+          <td><b>{{ r.total_price|vnd }}</b></td>
+          <td>
+            {% if r.status == 'reserved' %}<span class="badge ok">Đang giữ</span>
+            {% elif r.status == 'completed' %}<span class="badge cat">Đã giao</span>
+            {% else %}<span class="badge urgent">Đã hủy</span>{% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            {% if r.status == 'reserved' %}
+            <form class="inline" method="post" action="{{ url_for('reservation_update', res_id=r.id) }}">
+              <input type="hidden" name="action" value="complete"><button class="btn sm">Đã giao</button></form>
+            <form class="inline" method="post" action="{{ url_for('reservation_update', res_id=r.id) }}" onsubmit="return confirm('Hủy đơn này và hoàn lại số lượng lên kệ?')">
+              <input type="hidden" name="action" value="cancel"><button class="btn warn sm">Hủy</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="muted">Chưa có đơn đặt giữ nào. Khi người mua đặt giữ món, đơn sẽ xuất hiện ngay tại đây!</p>{% endif %}
+    </div>
   </div>
 </div>
 {% endblock %}
