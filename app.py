@@ -147,56 +147,76 @@ def seed_demo():
         {
             "store": ("Tiệm Bánh Hoa Sữa", "hoasua@demo.vn", "12 Nguyễn Huệ, Quận 1", "0901234567", 10.7742, 106.7030),
             "items": [
-                ("Bánh mì sandwich nguyên cám", "Bánh mì & bánh ngọt", 32000, 50, 0, 15),
-                ("Bánh su kem (hộp 6)", "Bánh mì & bánh ngọt", 60000, 40, 1, 10),
+                ("Whole Wheat Sandwich Bread", "Bánh mì & bánh ngọt", 32000, 50, 0, 15),
+                ("Cream Puffs (6-Pack)", "Bánh mì & bánh ngọt", 60000, 40, 1, 10),
             ],
         },
         {
             "store": ("Siêu thị mini Bình An", "binhan@demo.vn", "45 Lê Lợi, Quận 1", "0902345678", 10.7731, 106.6988),
             "items": [
-                ("Sữa tươi tiệt trùng 1L", "Sữa & trứng", 35000, 30, 3, 40),
-                ("Xúc xích heo (gói 500g)", "Thịt cá", 78000, 35, 2, 20),
-                ("Mì ý Barilla 500g", "Đồ khô & đóng gói", 52000, 25, 6, 30),
+                ("UHT Fresh Milk 1L", "Sữa & trứng", 35000, 30, 3, 40),
+                ("Pork Sausages (500g Pack)", "Thịt cá", 78000, 35, 2, 20),
+                ("Barilla Pasta 500g", "Đồ khô & đóng gói", 52000, 25, 6, 30),
             ],
         },
         {
             "store": ("Cửa hàng Rau Sạch Xanh", "rauxanh@demo.vn", "88 Pasteur, Quận 3", "0903456789", 10.7835, 106.6951),
             "items": [
-                ("Cải bó xôi (500g)", "Rau củ quả", 40000, 45, 1, 12),
-                ("Cà chua bi hộp 300g", "Rau củ quả", 30000, 30, 2, 25),
+                ("Fresh Spinach (500g)", "Rau củ quả", 40000, 45, 1, 12),
+                ("Cherry Tomatoes (300g Box)", "Rau củ quả", 30000, 30, 2, 25),
             ],
         },
         {
             "store": ("Sữa & Trứng Gia Đình", "suatrung@demo.vn", "20 Hai Bà Trưng, Quận 1", "0904567890", 10.7889, 106.7007),
             "items": [
-                ("Trứng gà ta (vỉ 10)", "Sữa & trứng", 48000, 20, 5, 18),
-                ("Sữa chua uống men sống (lốc 4)", "Sữa & trứng", 28000, 40, 2, 35),
+                ("Free-Range Chicken Eggs (10-Pack)", "Sữa & trứng", 48000, 20, 5, 18),
+                ("Probiotic Yogurt Drink (4-Pack)", "Sữa & trứng", 28000, 40, 2, 35),
             ],
         },
         {
             "store": ("Bách Hóa Thới Hòa", "bachhoathoihoa@demo.vn", "102 Đường NE8, P. Thới Hòa, Bến Cát, Bình Dương", "02743551122", 11.0962, 106.6345),
             "items": [
-                ("Sữa chua Nha Đam (lốc 4)", "Sữa & trứng", 32000, 40, 2, 20),
-                ("Bánh mì ngọt nhân đậu đỏ", "Bánh mì & bánh ngọt", 25000, 50, 0, 12),
-                ("Nước cam ép tươi 1L", "Đồ uống", 45000, 35, 1, 14),
+                ("Aloe Vera Yogurt (4-Pack)", "Sữa & trứng", 32000, 40, 2, 20),
+                ("Sweet Red Bean Bun", "Bánh mì & bánh ngọt", 25000, 50, 0, 12),
+                ("Fresh Orange Juice 1L", "Đồ uống", 45000, 35, 1, 14),
             ],
         },
         {
             "store": ("Nông Sản Sạch Mỹ Phước", "nongsanmp@demo.vn", "48 Đường DJ5, Mỹ Phước 3, P. Thới Hòa, Bình Dương", "02743553344", 11.0924, 106.6295),
             "items": [
-                ("Xà lách thủy canh (400g)", "Rau củ quả", 36000, 45, 1, 15),
-                ("Thịt ức gà phi lê (500g)", "Thịt cá", 68000, 30, 2, 10),
-                ("Cơm cuộn kimbap thập cẩm", "Đồ ăn chế biến sẵn", 42000, 50, 0, 8),
+                ("Hydroponic Lettuce (400g)", "Rau củ quả", 36000, 45, 1, 15),
+                ("Chicken Breast Fillet (500g)", "Thịt cá", 68000, 30, 2, 10),
+                ("Assorted Kimbap Roll", "Đồ ăn chế biến sẵn", 42000, 50, 0, 8),
             ],
         },
         {
             "store": ("Tạp Hóa Cổng Xanh QL13", "congxanh@demo.vn", "Quốc lộ 13, P. Thới Hòa, Bến Cát, Bình Dương", "02743556677", 11.0948, 106.6202),
             "items": [
-                ("Trứng vịt tươi (vỉ 10)", "Sữa & trứng", 42000, 25, 4, 22),
-                ("Bánh quy bơ hộp thiếc 200g", "Đồ khô & đóng gói", 65000, 30, 5, 16),
+                ("Fresh Duck Eggs (10-Pack)", "Sữa & trứng", 42000, 25, 4, 22),
+                ("Butter Cookies Tin (200g)", "Đồ khô & đóng gói", 65000, 30, 5, 16),
             ],
         },
     ]
+
+    vi_to_en_demo = {
+        "Bánh mì sandwich nguyên cám": "Whole Wheat Sandwich Bread",
+        "Bánh su kem (hộp 6)": "Cream Puffs (6-Pack)",
+        "Sữa tươi tiệt trùng 1L": "UHT Fresh Milk 1L",
+        "Xúc xích heo (gói 500g)": "Pork Sausages (500g Pack)",
+        "Mì ý Barilla 500g": "Barilla Pasta 500g",
+        "Cải bó xôi (500g)": "Fresh Spinach (500g)",
+        "Cà chua bi hộp 300g": "Cherry Tomatoes (300g Box)",
+        "Trứng gà ta (vỉ 10)": "Free-Range Chicken Eggs (10-Pack)",
+        "Sữa chua uống men sống (lốc 4)": "Probiotic Yogurt Drink (4-Pack)",
+        "Sữa chua Nha Đam (lốc 4)": "Aloe Vera Yogurt (4-Pack)",
+        "Bánh mì ngọt nhân đậu đỏ": "Sweet Red Bean Bun",
+        "Nước cam ép tươi 1L": "Fresh Orange Juice 1L",
+        "Xà lách thủy canh (400g)": "Hydroponic Lettuce (400g)",
+        "Thịt ức gà phi lê (500g)": "Chicken Breast Fillet (500g)",
+        "Cơm cuộn kimbap thập cẩm": "Assorted Kimbap Roll",
+        "Trứng vịt tươi (vỉ 10)": "Fresh Duck Eggs (10-Pack)",
+        "Bánh quy bơ hộp thiếc 200g": "Butter Cookies Tin (200g)",
+    }
 
     for entry in demo_catalog:
         s = entry["store"]
@@ -212,6 +232,12 @@ def seed_demo():
                     """INSERT INTO items(store_id,name,category,original_price,discount_percent,
                                          expiry_date,quantity,created_at) VALUES(?,?,?,?,?,?,?,?)""",
                     (sid, name, cat, price, disc, (today + timedelta(days=days)).isoformat(), qty, now),
+                )
+        else:
+            for old_name, new_name in vi_to_en_demo.items():
+                db.execute(
+                    "UPDATE items SET name=? WHERE store_id=? AND name=?",
+                    (new_name, existing[0], old_name),
                 )
 
     # Nếu tất cả món của các cửa hàng mẫu (@demo.vn) đều đã qua hạn, làm mới lại ngày để demo luôn hoạt động
